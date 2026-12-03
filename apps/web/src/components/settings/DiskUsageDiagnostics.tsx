@@ -2,7 +2,7 @@ import type { DiskUsageEntry, DiskUsageEntryKind, EnvironmentId } from "@t3tools
 import * as DateTime from "effect/DateTime";
 import { AlertTriangleIcon, ChartPieIcon, InfoIcon } from "lucide-react";
 import { useState } from "react";
-import { msg, useGT, useMessages } from "gt-react";
+import { msg, part, plural, useGT, useMessages } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 import { formatBytes } from "../../lib/formatBytes";
@@ -42,9 +42,7 @@ const KIND_DESCRIPTIONS: Partial<Record<DiskUsageEntryKind, string>> = {
 function entryLabel(entry: DiskUsageEntry, resolve: MessageResolver): string {
   if (entry.kind === "worktree") return entry.path.split(/[\\/]/).slice(-2).join("/");
   if (entry.kind === "agent") {
-    return entry.label
-      ? resolve(msg("{agent} data", { agent: entry.label }))
-      : resolve(msg("Agent data"));
+    return entry.label ? resolve(msg`${{ agent: entry.label }} data`) : resolve(msg("Agent data"));
   }
   return resolve(KIND_LABELS[entry.kind]);
 }
@@ -69,11 +67,11 @@ export function DiskUsageDiagnostics({ environmentId }: { environmentId: Environ
   // Without a first answer, a failed request ends the wait; an older server never answers.
   const loading = snapshot === null && query.error === null;
   const fraction = volume ? diskUsedFraction(volume) : null;
-  const volumeValue = (value: string) => (volume ? value : loading ? "..." : gt("Unavailable"));
+  const volumeValue = (value: string) => (volume ? value : loading ? "..." : gt`Unavailable`);
 
   return (
     <SettingsSection
-      title={gt("Disk usage")}
+      title={gt`Disk usage`}
       icon={<ChartPieIcon className="size-4 text-muted-foreground" />}
       headerAction={
         <div className="flex items-center gap-1.5">
@@ -84,7 +82,7 @@ export function DiskUsageDiagnostics({ environmentId }: { environmentId: Environ
           )}
           <DiagnosticsRefreshButton
             isPending={scanning || loading}
-            label={gt("Rescan disk usage")}
+            label={gt`Rescan disk usage`}
             onClick={() => (snapshot ? setRescanAfter(snapshot.sampledAt) : query.refresh())}
           />
         </div>
@@ -92,42 +90,40 @@ export function DiskUsageDiagnostics({ environmentId }: { environmentId: Environ
     >
       <StatsGrid>
         <StatBlock
-          label={gt("Disk Used")}
+          label={gt`Disk Used`}
           value={volumeValue(`${Math.round((fraction ?? 0) * 100)}%`)}
           tone={fraction === null ? "default" : diskUsageTone(fraction)}
         />
         <StatBlock
-          label={gt("Free", { $context: "free disk space" })}
+          label={gt({ context: "free disk space" })`Free`}
           value={volumeValue(formatBytes(volume?.availableBytes ?? 0))}
         />
         <StatBlock
-          label={gt("Disk Size")}
+          label={gt`Disk Size`}
           value={volumeValue(formatBytes(volume?.totalBytes ?? 0))}
         />
         <StatBlock
-          label={gt("T3 Data")}
+          label={gt`T3 Data`}
           value={
             breakdown && scannedAt !== null
               ? formatBytes(breakdown.totalBytes)
               : loading || scanning
                 ? "..."
-                : gt("Unavailable")
+                : gt`Unavailable`
           }
-          tooltip={gt(
-            "Allocated size of the T3 home directory and any worktree folder outside it, measured by a background scan. Agent data, agent temp file and tool cache rows are not included.",
-          )}
+          tooltip={gt`Allocated size of the T3 home directory and any worktree folder outside it, measured by a background scan. Agent data, agent temp file and tool cache rows are not included.`}
         />
       </StatsGrid>
       {breakdown?.status === "failed" || query.error ? (
         <div className="flex items-start gap-2 border-t border-border/60 px-4 py-3 text-xs text-destructive sm:px-5">
           <AlertTriangleIcon className="size-3.5 h-lh shrink-0" />
-          <span>{query.error ?? gt("The last disk scan failed. Rescan to try again.")}</span>
+          <span>{query.error ?? gt`The last disk scan failed. Rescan to try again.`}</span>
         </div>
       ) : null}
       <div className="border-t border-border/60">
         {breakdown && scannedAt !== null ? (
           <DiagnosticsTable
-            headers={[gt("Location"), gt("Path"), gt("Of Disk Used"), gt("Size")]}
+            headers={[gt`Location`, gt`Path`, gt`Of Disk Used`, gt`Size`]}
             columnWidths={["w-[22%]", "w-[46%]", "w-[16%]", "w-[16%]"]}
             minTableWidth="min-w-[480px]"
           >
@@ -143,7 +139,7 @@ export function DiskUsageDiagnostics({ environmentId }: { environmentId: Environ
                             <button
                               type="button"
                               className="inline-flex size-3.5 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground/60 hover:text-foreground"
-                              aria-label={gt("{label} details", { label: entryLabel(entry, m) })}
+                              aria-label={gt`${{ label: entryLabel(entry, m) }} details`}
                             >
                               <InfoIcon className="size-3" />
                             </button>
@@ -177,9 +173,13 @@ export function DiskUsageDiagnostics({ environmentId }: { environmentId: Environ
             {breakdown.omittedEntries > 0 ? (
               <tr className="text-muted-foreground">
                 <td className="px-4 py-2 sm:pl-5" colSpan={2}>
-                  {gt("{count, plural, one {{count} smaller item} other {{count} smaller items}}", {
-                    count: breakdown.omittedEntries,
-                  })}
+                  {gt`${plural(
+                    { count: breakdown.omittedEntries },
+                    {
+                      one: part`${{ count: breakdown.omittedEntries }} smaller item`,
+                      other: part`${{ count: breakdown.omittedEntries }} smaller items`,
+                    },
+                  )}`}
                 </td>
                 <td className="px-4 py-2 font-mono tabular-nums">
                   {volume ? diskUsageShare(breakdown.omittedBytes, volume) : ""}
@@ -194,12 +194,10 @@ export function DiskUsageDiagnostics({ environmentId }: { environmentId: Environ
           <EmptyRows
             label={
               breakdown?.status === "unavailable"
-                ? gt(
-                    "The breakdown needs the resource monitor, which is not running on this server.",
-                  )
+                ? gt`The breakdown needs the resource monitor, which is not running on this server.`
                 : breakdown?.status === "failed" || query.error
-                  ? gt("No breakdown yet.")
-                  : gt("Measuring what T3 stores on this disk…")
+                  ? gt`No breakdown yet.`
+                  : gt`Measuring what T3 stores on this disk…`
             }
           />
         )}
