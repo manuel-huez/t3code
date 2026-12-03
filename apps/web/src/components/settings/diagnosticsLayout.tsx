@@ -162,7 +162,7 @@ export function DiagnosticsLastChecked({ checkedAt }: { checkedAt: DateTime.Utc 
           ago
         </T>
       ) : (
-        gt("Checked {time}", { time: relative.value })
+        gt`Checked ${{ time: relative.value }}`
       )}
     </span>
   );
