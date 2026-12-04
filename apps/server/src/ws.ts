@@ -267,6 +267,7 @@ import { RpcInstrumentation, rpcInstrumentationLayer } from "./observability/Rpc
 import * as ProcessDiagnostics from "./diagnostics/ProcessDiagnostics.ts";
 import * as ProcessResourceMonitor from "./diagnostics/ProcessResourceMonitor.ts";
 import * as ResourceTelemetry from "./resourceTelemetry/ResourceTelemetry.ts";
+import * as DiskUsage from "./resourceTelemetry/DiskUsage.ts";
 import * as HostResources from "./resourceTelemetry/HostResources.ts";
 import * as AnalyticsService from "./telemetry/AnalyticsService.ts";
 import { commandFeatureUsage, featureUsage } from "./telemetry/FeatureUsage.ts";
@@ -1666,6 +1667,7 @@ export const layerWsRpc = (
       const processDiagnostics = yield* ProcessDiagnostics.ProcessDiagnostics;
       const triage = yield* TriageService.TriageService;
       const hostResources = yield* HostResources.HostResources;
+      const diskUsage = yield* DiskUsage.DiskUsage;
       const processResourceMonitor = yield* ProcessResourceMonitor.ProcessResourceMonitor;
       const resourceTelemetry = yield* ResourceTelemetry.ResourceTelemetry;
       const relayClient = yield* RelayClient.RelayClient;
@@ -2428,6 +2430,13 @@ export const layerWsRpc = (
                         message: cause.message,
                         cause,
                       }),
+                    ThreadLaunchRepositoryUnusableError: (cause) =>
+                      new OrchestrationV2ThreadLaunchError({
+                        commandId: input.commandId,
+                        projectId: input.projectId,
+                        message: cause.message,
+                        cause,
+                      }),
                     TaskFolderError: (cause) =>
                       new OrchestrationV2ThreadLaunchError({
                         commandId: input.commandId,
@@ -3009,6 +3018,7 @@ export const layerWsRpc = (
           }),
         [WS_METHODS.serverGetProcessDiagnostics]: (_input) => processDiagnostics.read,
         [WS_METHODS.serverGetHostResources]: (_input) => hostResources.read,
+        [WS_METHODS.serverGetDiskUsage]: (input) => diskUsage.read(input),
         [WS_METHODS.serverGetProcessResourceHistory]: (input) =>
           processResourceMonitor.readHistory(input),
         [WS_METHODS.serverGetResourceTelemetryHistory]: (input) =>
@@ -3868,12 +3878,10 @@ export const layerWsRpc = (
                 initialConfig,
                 liveUpdates,
                 {
-                  resolveAvailableEditors: () =>
-                    Fiber.join(editorResult).pipe(Effect.map((value) => value.availableEditors)),
+                  // The snapshot may hold stale editors from an expired cache; deliver its refresh.
+                  resolveAvailableEditors: () => externalLauncher.resolveSettledAvailableEditors(),
                   resolveFileManagerRevealKind: () =>
-                    Fiber.join(editorResult).pipe(
-                      Effect.map((value) => value.shellRevealInFileManagerKind),
-                    ),
+                    externalLauncher.resolveSettledFileManagerRevealKind(),
                 },
                 {
                   resolveTargets: () => Fiber.join(remoteTargets),

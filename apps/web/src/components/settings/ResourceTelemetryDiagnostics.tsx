@@ -64,6 +64,7 @@ import {
   shouldShowResourceMonitorRetry,
   visibleResourceTelemetryProcesses,
 } from "./ResourceTelemetryDiagnostics.logic";
+import { DiskUsageDiagnostics } from "./DiskUsageDiagnostics";
 import { SettingsSection } from "./settingsLayout";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -1217,6 +1218,8 @@ function ResourceTelemetryDiagnosticsBody({
           ) : null}
         </div>
       </SettingsSection>
+
+      <DiskUsageDiagnostics environmentId={environmentId} />
 
       <SettingsSection
         title={gt`Host & collection`}
