@@ -925,7 +925,8 @@ export function createEnvironmentQueryAtomFamily<R, ER, Input, A, E>(
     if (entry === undefined) {
       const isFinal = (result: AsyncResult.AsyncResult<A, unknown>) =>
         (options.stopOnFailure === true && AsyncResult.isFailure(result)) ||
-        (options.isFinal !== undefined && Option.exists(AsyncResult.value(result), options.isFinal));
+        (options.isFinal !== undefined &&
+          Option.exists(AsyncResult.value(result), options.isFinal));
       // Interval and trigger wrappers stay outside the cache TTL so unmounted queries stop
       // polling and drop their subscription to `cache` immediately while `cache` stays warm.
       const intervalQuery =
