@@ -192,7 +192,9 @@ jobs:
 
       # The notes list every commit since the previous fork release, upstream's and the
       # fork's, oldest first as the app expects. deploy is rebuilt each time, so its own
-      # merge commits are left out; upstream PR numbers link to upstream.
+      # merge commits are left out; upstream PR numbers link to upstream. GitHub rejects
+      # notes over 125,000 characters, so after missed releases only the newest commits
+      # are listed; the app shows only the newest few anyway.
       - name: Publish
         env:
           REF: ${{ needs.prepare.outputs.ref }}
@@ -203,7 +205,13 @@ jobs:
             --jq '[.[] | select(.isLatest)][0].tagName // ""')"
           if [[ -n "$previous" ]] && git fetch --quiet --filter=blob:none origin "refs/tags/${previous}:refs/tags/${previous}"; then
             git log --reverse --no-merges --format='- %s' "${previous}..${REF}" |
-              sed -E 's|\(#([0-9]+)\)$|(pingdotgg/t3code#\1)|' > notes.md
+              sed -E 's|\(#([0-9]+)\)$|(pingdotgg/t3code#\1)|' > commits.md
+            tac commits.md | awk '(size += length($0) + 1) <= 100000' | tac > notes.md
+            omitted=$(( $(wc -l < commits.md) - $(wc -l < notes.md) ))
+            if (( omitted > 0 )); then
+              { echo "$omitted older commits are not listed."; echo; cat notes.md; } > notes.tmp
+              mv notes.tmp notes.md
+            fi
           fi
           [[ -s notes.md ]] || echo "Fork build of deploy at $REF." > notes.md
           cat notes.md
