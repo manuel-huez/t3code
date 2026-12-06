@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { NonNegativeInt, PositiveInt, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  NonBlankString,
+  NonNegativeInt,
+  PositiveInt,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { HostPowerSnapshot } from "./background.ts";
 import { DesktopUpdateChannelSchema, DesktopUpdateStateSchema } from "./ipc.ts";
 
@@ -92,6 +98,18 @@ export function hostPressureCulprit(
   return pressure.heaviestAgents.find((agent) => agent.threadId === threadId) ?? null;
 }
 
+export const HostDiskSnapshot = Schema.Struct({
+  /** Mount point or drive root, such as `/`, `/work`, `/Volumes/External`, or `C:\`. */
+  mount: NonBlankString,
+  /** Volume label when distinct from the mount path, such as `Samsung T7` or `Windows`. */
+  label: Schema.optionalKey(TrimmedNonEmptyString),
+  freeBytes: NonNegativeInt,
+  totalBytes: NonNegativeInt,
+  /** True when T3 Code keeps its data or worktrees on this volume. */
+  isT3Storage: Schema.optionalKey(Schema.Boolean),
+});
+export type HostDiskSnapshot = typeof HostDiskSnapshot.Type;
+
 export const HostResourcesSnapshot = Schema.Struct({
   sampledAt: NonNegativeInt,
   cpuUtilization: Schema.NullOr(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
@@ -101,8 +119,66 @@ export const HostResourcesSnapshot = Schema.Struct({
   /** Absent from older servers. */
   diskFreeBytes: Schema.optionalKey(Schema.NullOr(NonNegativeInt)),
   diskTotalBytes: Schema.optionalKey(Schema.NullOr(NonNegativeInt)),
+  /** Mounted local storage volumes on the host; absent from older servers or when unreadable. */
+  disks: Schema.optionalKey(Schema.Array(HostDiskSnapshot)),
 });
 export type HostResourcesSnapshot = typeof HostResourcesSnapshot.Type;
+
+export const DiskUsageInput = Schema.Struct({
+  /**
+   * Rescan unless a scan already started at or after this server timestamp. Clients pass the
+   * `sampledAt` of the snapshot they are looking at, so repeated polls cannot trigger a loop.
+   */
+  rescanAfter: Schema.optional(NonNegativeInt),
+});
+export type DiskUsageInput = typeof DiskUsageInput.Type;
+
+export const DiskUsageEntryKind = Schema.Literals([
+  "attachments",
+  "database",
+  "logs",
+  "caches",
+  "worktree",
+  "other",
+  /** A provider agent's own state folder, such as `~/.codex`; not part of T3's total. */
+  "agent",
+  /** The temp folder agents inherit (`TMPDIR`); shared, not part of T3's total. */
+  "agent-temp",
+  /** The user cache folder of the tools agents run (`XDG_CACHE_HOME`); shared, not part of T3's total. */
+  "tool-cache",
+]);
+export type DiskUsageEntryKind = typeof DiskUsageEntryKind.Type;
+
+export const DiskUsageEntry = Schema.Struct({
+  kind: DiskUsageEntryKind,
+  /** For an agent folder, the provider instances that use it. */
+  label: Schema.optionalKey(Schema.String),
+  /** Absolute on the server, with its user home shown as `~`. */
+  path: Schema.String,
+  bytes: NonNegativeInt,
+});
+export type DiskUsageEntry = typeof DiskUsageEntry.Type;
+
+export const DiskUsageSnapshot = Schema.Struct({
+  sampledAt: NonNegativeInt,
+  /** The volume holding the T3 home directory. */
+  volume: Schema.NullOr(
+    Schema.Struct({ totalBytes: NonNegativeInt, availableBytes: NonNegativeInt }),
+  ),
+  /** Allocated size of T3's own data. It is a background scan, so it may lag the volume. */
+  breakdown: Schema.Struct({
+    status: Schema.Literals(["scanning", "ready", "failed", "unavailable"]),
+    /** When the entries below were measured; null before the first scan completes. */
+    scannedAt: Schema.NullOr(NonNegativeInt),
+    totalBytes: NonNegativeInt,
+    /** Largest first. */
+    entries: Schema.Array(DiskUsageEntry),
+    /** Entries beyond the cap, folded into one total. */
+    omittedEntries: NonNegativeInt,
+    omittedBytes: NonNegativeInt,
+  }),
+});
+export type DiskUsageSnapshot = typeof DiskUsageSnapshot.Type;
 
 export const ResourceTelemetryIoSemantics = Schema.Literals([
   "storage",
@@ -233,6 +309,15 @@ export const ResourceMonitorReadHistoryCommand = Schema.Struct({
 });
 export type ResourceMonitorReadHistoryCommand = typeof ResourceMonitorReadHistoryCommand.Type;
 
+export const ResourceMonitorScanDiskCommand = Schema.Struct({
+  version: Schema.Literal(RESOURCE_MONITOR_PROTOCOL_VERSION),
+  type: Schema.Literal("scanDisk"),
+  requestId: TrimmedNonEmptyString,
+  root: Schema.String,
+  depth: PositiveInt,
+});
+export type ResourceMonitorScanDiskCommand = typeof ResourceMonitorScanDiskCommand.Type;
+
 export const ResourceMonitorMemoryPressureCommand = Schema.Struct({
   version: Schema.Literal(RESOURCE_MONITOR_PROTOCOL_VERSION),
   type: Schema.Literal("memoryPressure"),
@@ -254,6 +339,7 @@ export const ResourceMonitorCommand = Schema.Union([
   ResourceMonitorSampleNowCommand,
   ResourceMonitorProcessTableCommand,
   ResourceMonitorReadHistoryCommand,
+  ResourceMonitorScanDiskCommand,
   ResourceMonitorMemoryPressureCommand,
   ResourceMonitorShutdownCommand,
 ]);
@@ -311,6 +397,17 @@ export const ResourceMonitorHistoryChunkEvent = Schema.Struct({
 });
 export type ResourceMonitorHistoryChunkEvent = typeof ResourceMonitorHistoryChunkEvent.Type;
 
+export const ResourceMonitorDiskScanEvent = Schema.Struct({
+  version: Schema.Literal(RESOURCE_MONITOR_PROTOCOL_VERSION),
+  type: Schema.Literal("diskScan"),
+  requestId: TrimmedNonEmptyString,
+  totalBytes: NonNegativeInt,
+  /** Allocated bytes per path relative to the scanned root. */
+  entries: Schema.Array(Schema.Struct({ path: Schema.String, bytes: NonNegativeInt })),
+  error: Schema.NullOr(Schema.String),
+});
+export type ResourceMonitorDiskScanEvent = typeof ResourceMonitorDiskScanEvent.Type;
+
 export const ResourceMonitorMemoryPressureEvent = Schema.Struct({
   version: Schema.Literal(RESOURCE_MONITOR_PROTOCOL_VERSION),
   type: Schema.Literal("memoryPressure"),
@@ -334,6 +431,7 @@ export const ResourceMonitorEvent = Schema.Union([
   ResourceMonitorSnapshotEvent,
   ResourceMonitorProcessTableEvent,
   ResourceMonitorHistoryChunkEvent,
+  ResourceMonitorDiskScanEvent,
   ResourceMonitorMemoryPressureEvent,
   ResourceMonitorErrorEvent,
 ]);
@@ -623,6 +721,8 @@ export type ResourceTelemetrySnapshot = typeof ResourceTelemetrySnapshot.Type;
 export const ResourceTelemetryHistoryInput = Schema.Struct({
   windowMs: NonNegativeInt,
   bucketMs: NonNegativeInt,
+  /** Epoch milliseconds cursor; when set inside the window, returns only buckets covering and after it. */
+  sinceTimestamp: Schema.optional(NonNegativeInt),
 });
 export type ResourceTelemetryHistoryInput = typeof ResourceTelemetryHistoryInput.Type;
 
@@ -669,6 +769,8 @@ export const ResourceTelemetryHistory = Schema.Struct({
   buckets: Schema.Array(ResourceTelemetryHistoryBucket),
   topProcesses: Schema.Array(ResourceTelemetryProcessSummary),
   health: ResourceTelemetryHealth,
+  /** True when `buckets` contains only the recomputed leading boundary and incremental tail for `sinceTimestamp`. */
+  incremental: Schema.optional(Schema.Boolean),
 });
 export type ResourceTelemetryHistory = typeof ResourceTelemetryHistory.Type;
 
