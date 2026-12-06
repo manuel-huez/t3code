@@ -244,7 +244,7 @@ export const MuseDriver: ProviderDriver<
           awaitRefresh: true,
         })
         .pipe(Effect.map((home) => (Option.isSome(home) && home.value ? [home.value] : []))),
-      snapshot: { ...snapshot, resolveMaintenance, refreshUsage: Effect.void },
+      snapshot: { ...snapshot, resolveMaintenance, refreshUsage: () => Effect.void },
       orchestrationAdapter,
       textGeneration,
     } satisfies ProviderInstance;
