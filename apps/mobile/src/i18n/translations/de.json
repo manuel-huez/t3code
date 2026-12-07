@@ -13632,5 +13632,6 @@
   "d026e4c5624bd14c": [["title"], " anheften"],
   "d512cc0c6fda5e54": "Gespeicherte Logins werden gesucht…",
   "e001c4742ca9efd1": ["Logins konnten nicht aufgelistet werden aus ", ["providers"], "."],
-  "aef128eede7cb465": ["Keine gespeicherten Logins für ", ["host"], "."]
+  "aef128eede7cb465": ["Keine gespeicherten Logins für ", ["host"], "."],
+  "f3a46f455a7e7101": "Um hier ein gespeichertes Login auszuwählen, füge 1Password unter Einstellungen → Secrets hinzu."
 }

@@ -5,6 +5,7 @@ import {
   secretRequestHasFields,
   secretRequestInputs,
   secretRequestLink,
+  secretRequestLoginsSetupNote,
   secretRequestLoginsView,
   secretRequestPrivacyNote,
   secretRequestReference,
@@ -186,6 +187,10 @@ function PendingSecretRequestForm(props: {
           disabled={submitting}
           onPick={(login) => void send({ type: "login", login })}
         />
+      ) : item.login ? (
+        <Text className="font-sans text-xs text-foreground-muted">
+          {secretRequestLoginsSetupNote(m)}
+        </Text>
       ) : null}
       {sources.length > 0 ? (
         <View className="flex-row flex-wrap gap-2">

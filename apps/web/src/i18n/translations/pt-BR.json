@@ -22911,5 +22911,6 @@
   "8c4d63afc3ec27fc": "Pouco espaço em disco",
   "d512cc0c6fda5e54": "Procurando logins salvos…",
   "e001c4742ca9efd1": ["Não foi possível listar os logins de ", ["providers"], "."],
-  "aef128eede7cb465": ["Nenhum login salvo para ", ["host"], "."]
+  "aef128eede7cb465": ["Nenhum login salvo para ", ["host"], "."],
+  "f3a46f455a7e7101": "Para escolher aqui um login salvo, adicione o 1Password em Configurações → Segredos."
 }

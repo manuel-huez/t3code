@@ -23006,5 +23006,6 @@
   "8c4d63afc3ec27fc": "Espace disque faible",
   "d512cc0c6fda5e54": "Recherche des identifiants enregistrés…",
   "e001c4742ca9efd1": ["Impossible de lister les identifiants de ", ["providers"], "."],
-  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."]
+  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."],
+  "f3a46f455a7e7101": "Pour choisir ici un identifiant enregistré, ajoutez 1Password dans Réglages → Secrets."
 }

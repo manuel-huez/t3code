@@ -24536,5 +24536,6 @@
   "8c4d63afc3ec27fc": "Mało miejsca na dysku",
   "d512cc0c6fda5e54": "Szukanie zapisanych loginów…",
   "e001c4742ca9efd1": ["Nie udało się wyświetlić loginów z ", ["providers"], "."],
-  "aef128eede7cb465": ["Brak zapisanych loginów dla ", ["host"], "."]
+  "aef128eede7cb465": ["Brak zapisanych loginów dla ", ["host"], "."],
+  "f3a46f455a7e7101": "Aby wybrać tu zapisany login, dodaj 1Password w Ustawienia → Sekrety."
 }
