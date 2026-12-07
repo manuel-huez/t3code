@@ -324,10 +324,6 @@ export function secretRequestFailureMessage(failure: unknown, resolve: M = mFall
 
 const NO_LOGINS: ReadonlyArray<SecretRequestLogin> = [];
 
-/** A login card on a server with no secret provider to list saved logins from. */
-export const secretRequestLoginsSetupNote = (resolve: M = mFallback) =>
-  resolve(msg("To pick a saved login here, add 1Password in Settings → Secrets."));
-
 /** A login card's saved logins, and a line to show while there are none to pick. */
 export function secretRequestLoginsView(
   item: Pick<SecretRequestItem, "url" | "reason">,

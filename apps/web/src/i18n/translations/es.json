@@ -22895,6 +22895,5 @@
   "8c4d63afc3ec27fc": "Poco espacio en disco",
   "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
   "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
-  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."],
-  "f3a46f455a7e7101": "Para elegir aquí un inicio de sesión guardado, añade 1Password en Ajustes → Secretos."
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }

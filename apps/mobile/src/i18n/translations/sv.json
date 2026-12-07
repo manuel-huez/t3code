@@ -13452,6 +13452,5 @@
   "d026e4c5624bd14c": ["Fäst ", ["title"]],
   "d512cc0c6fda5e54": "Söker efter sparade inloggningar…",
   "e001c4742ca9efd1": ["Kunde inte lista inloggningar från ", ["providers"], "."],
-  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."],
-  "f3a46f455a7e7101": "För att välja en sparad inloggning här, lägg till 1Password under Inställningar → Hemligheter."
+  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."]
 }
