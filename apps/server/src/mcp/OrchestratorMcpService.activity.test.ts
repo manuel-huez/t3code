@@ -10,6 +10,7 @@ import {
   RunId,
   ScheduledTaskId,
   SECRET_REQUEST_UNSAVED_NOTE,
+  SecretRef,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -18,6 +19,7 @@ import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Metric from "effect/Metric";
+import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "vite-plus/test";
@@ -1328,7 +1330,7 @@ it("requestSecret cancels its card when a steering restart supersedes the reques
   }).pipe(Effect.provide(layer), Effect.runPromise);
 });
 
-it("requestSecret delivers a fields card as one file per field", async () => {
+it("requestSecret delivers a fields card as one file per field, and a login card as refs", async () => {
   const dispatched: Array<{
     readonly type: string;
     readonly turnItemId?: string;
@@ -1339,7 +1341,7 @@ it("requestSecret delivers a fields card as one file per field", async () => {
     password: "/home/user/.t3/userdata/secrets/files/fedcba9876543210fedcba9876543210",
   };
   const projection = () => {
-    const card = dispatched.find((command) => command.type === "secret_request.record");
+    const cards = dispatched.filter((command) => command.type === "secret_request.record");
     return {
       thread: baseThread({
         threadId: parentThreadId,
@@ -1351,10 +1353,11 @@ it("requestSecret delivers a fields card as one file per field", async () => {
         { ...makeRun({ id: activeRunId, ordinal: 1, status: "running" }), rootNodeId: taskId },
       ],
       visibleTurnItems: [],
-      turnItems:
-        card === undefined
-          ? []
-          : [{ type: "secret_request", id: card.turnItemId, secretStatus: "saved" }],
+      turnItems: cards.map((card) => ({
+        type: "secret_request",
+        id: card.turnItemId,
+        secretStatus: "saved",
+      })),
       runtimeRequests: [],
       messages: [],
       contextTransfers: [],
@@ -1378,6 +1381,10 @@ it("requestSecret delivers a fields card as one file per field", async () => {
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(SecretRequests.SecretRequests)({
           saveToFile: () => Effect.succeed({ files }),
+          savedRef: ({ field }) =>
+            Effect.succeed(
+              field === "otp" ? Option.none() : Option.some(SecretRef.make(`secret-ref:${field}`)),
+            ),
         }),
         Layer.mock(RemoteDelegation.RemoteDelegation)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
@@ -1418,5 +1425,19 @@ it("requestSecret delivers a fields card as one file per field", async () => {
       delivery: "file",
       fields,
     });
+
+    const login = { label: "GitHub", reason: "Signs in.", login: true };
+    const noSite = yield* service.requestSecret(makeScope(), login).pipe(Effect.flip);
+    expect(noSite.code).toBe("invalid_request");
+    const loginResult = yield* service.requestSecret(makeScope(), {
+      ...login,
+      url: "https://github.com/login",
+      clientRequestId: "login",
+    });
+    expect(loginResult).toEqual({
+      status: "saved",
+      secretRefs: { username: "secret-ref:username", password: "secret-ref:password" },
+    });
+    expect(dispatched.at(-1)).toMatchObject({ secretStatus: "pending", login: true });
   }).pipe(Effect.provide(layer), Effect.runPromise);
 });

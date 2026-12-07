@@ -238,6 +238,8 @@ const fakeExpo = (
 
 const makeSecretResolver = (values: Record<string, string> = {}) =>
   Layer.succeed(SecretResolver.SecretResolver, {
+    logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+    loginReferences: () => Effect.undefined,
     label: (provider) => Effect.succeed(provider),
     read: (references) =>
       Effect.succeed(references.map((reference) => values[reference.reference])),

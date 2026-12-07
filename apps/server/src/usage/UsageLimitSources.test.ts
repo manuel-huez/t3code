@@ -70,6 +70,8 @@ it.effect("keeps malformed source URLs encodable for config subscribers", () =>
   }).pipe(
     Effect.provide([
       Layer.succeed(SecretResolver.SecretResolver, {
+        logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+        loginReferences: () => Effect.undefined,
         label: (provider) => Effect.succeed(provider),
         read: (references) => Effect.succeed(references.map(() => undefined)),
         invalidate: () => Effect.void,
@@ -176,6 +178,8 @@ it.effect("publishes validated HTTP quotas as display-only accounts", () => {
   }).pipe(
     Effect.provide([
       Layer.succeed(SecretResolver.SecretResolver, {
+        logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+        loginReferences: () => Effect.undefined,
         label: (provider) => Effect.succeed(provider),
         read: (references) => Effect.succeed(references.map(() => undefined)),
         invalidate: () => Effect.void,
@@ -210,6 +214,8 @@ it.effect("names an anonymous HTTP quota source by its exact path", () =>
   }).pipe(
     Effect.provide([
       Layer.succeed(SecretResolver.SecretResolver, {
+        logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+        loginReferences: () => Effect.undefined,
         label: (provider) => Effect.succeed(provider),
         read: (references) => Effect.succeed(references.map(() => undefined)),
         invalidate: () => Effect.void,
@@ -292,6 +298,8 @@ it.effect("reads a management key from its secret provider", () => {
         shouldRunScopeWork: () => Effect.succeed(false),
       }),
       Layer.succeed(SecretResolver.SecretResolver, {
+        logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+        loginReferences: () => Effect.undefined,
         label: (provider) => Effect.succeed(provider),
         read: (references) =>
           Effect.succeed(
@@ -619,6 +627,8 @@ it.effect(
           shouldRunScopeWork: () => Effect.succeed(false),
         }),
         Layer.succeed(SecretResolver.SecretResolver, {
+          logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+          loginReferences: () => Effect.undefined,
           label: (provider) => Effect.succeed(provider),
           read: (references) => Effect.succeed(references.map(() => undefined)),
           invalidate: () => Effect.void,
@@ -705,6 +715,8 @@ it.effect(
           shouldRunScopeWork: () => Effect.succeed(false),
         }),
         Layer.succeed(SecretResolver.SecretResolver, {
+          logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+          loginReferences: () => Effect.undefined,
           label: (provider) => Effect.succeed(provider),
           read: (references) => Effect.succeed(references.map(() => undefined)),
           invalidate: () => Effect.void,
@@ -800,6 +812,8 @@ it.effect(
           shouldRunScopeWork: () => Effect.succeed(false),
         }),
         Layer.succeed(SecretResolver.SecretResolver, {
+          logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+          loginReferences: () => Effect.undefined,
           label: (provider) => Effect.succeed(provider),
           read: (references) =>
             Effect.succeed(references.map(() => (secretReady ? "resolved-secret" : undefined))),

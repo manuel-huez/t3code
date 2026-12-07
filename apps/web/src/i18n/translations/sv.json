@@ -22741,5 +22741,8 @@
   "dad537d19fd2b20d": [["free"], " ledigt av ", ["total"]],
   "5e392fe6184a9cfd": [["percent"], "% använt"],
   "41301931ddd142c7": [["used"], " av ", ["total"], " använt, ", ["free"], " ledigt"],
-  "8c4d63afc3ec27fc": "Ont om diskutrymme"
+  "8c4d63afc3ec27fc": "Ont om diskutrymme",
+  "d512cc0c6fda5e54": "Söker efter sparade inloggningar…",
+  "e001c4742ca9efd1": ["Kunde inte lista inloggningar från ", ["providers"], "."],
+  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."]
 }

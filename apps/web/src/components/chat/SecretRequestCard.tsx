@@ -3,8 +3,10 @@ import {
   secretRequestAnswerInput,
   secretRequestDisplay,
   secretRequestFailureMessage,
+  secretRequestHasFields,
   secretRequestInputs,
   secretRequestLink,
+  secretRequestLoginsView,
   secretRequestPrivacyNote,
   secretRequestReference,
   secretRequestSources,
@@ -23,6 +25,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
+  type SecretRequestLogin,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
@@ -32,6 +35,7 @@ import {
   ExternalLinkIcon,
   EyeIcon,
   EyeOffIcon,
+  KeyRoundIcon,
   LockIcon,
   MinusIcon,
   ShieldCheckIcon,
@@ -105,7 +109,7 @@ function PendingSecretRequestForm(props: {
     reportFailure: false,
     reportDefect: false,
   });
-  const multiple = item.fields !== undefined;
+  const multiple = secretRequestHasFields(item);
   // A reference answers one value, so a card with fields is always typed.
   const configuredSources = useSecretRequestSources(props.environmentId);
   const sources = multiple ? NO_SOURCES : configuredSources;
@@ -232,6 +236,14 @@ function PendingSecretRequestForm(props: {
           ) : null}
         </div>
       ) : null}
+      {item.login && configuredSources.length > 0 ? (
+        <SecretRequestLogins
+          environmentId={props.environmentId}
+          item={item}
+          disabled={submitting}
+          onPick={(login) => void send({ type: "login", login })}
+        />
+      ) : null}
       {multiple ? (
         <div className="flex min-w-0 flex-col gap-2.5">{inputs.map(field)}</div>
       ) : (
@@ -301,6 +313,49 @@ function PendingSecretRequestForm(props: {
         </div>
       </div>
     </form>
+  );
+}
+
+/** The logins the secret providers saved for a login card's site; one tap answers. */
+function SecretRequestLogins(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: SecretRequestItem;
+  readonly disabled: boolean;
+  readonly onPick: (login: SecretRequestLogin) => void;
+}) {
+  const messages = useMessages();
+  const result = useAtomValue(
+    serverEnvironment.secretRequestLogins({
+      environmentId: props.environmentId,
+      input: { threadId: props.item.threadId, turnItemId: props.item.id },
+    }),
+  );
+  const { logins, note } = secretRequestLoginsView(props.item, result, messages);
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      {logins.map((login) => (
+        <Button
+          key={`${login.provider}/${login.id}`}
+          type="button"
+          variant="outline"
+          size="multiline"
+          className="min-w-0 justify-start text-start"
+          disabled={props.disabled}
+          onClick={() => props.onPick(login)}
+        >
+          <KeyRoundIcon aria-hidden />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate">{login.title}</span>
+            {login.username !== undefined ? (
+              <span className="truncate text-xs font-normal text-muted-foreground">
+                {login.username}
+              </span>
+            ) : null}
+          </span>
+        </Button>
+      ))}
+      {note !== null ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+    </div>
   );
 }
 

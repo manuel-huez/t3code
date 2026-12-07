@@ -13636,5 +13636,8 @@
   "3f48a92617b7e6ce": "Épinglés",
   "f505b62311ba6476": "Autres environnements",
   "3b4b7b3a42fdd919": ["Désépingler ", ["title"]],
-  "d026e4c5624bd14c": ["Épingler ", ["title"]]
+  "d026e4c5624bd14c": ["Épingler ", ["title"]],
+  "d512cc0c6fda5e54": "Recherche des identifiants enregistrés…",
+  "e001c4742ca9efd1": ["Impossible de lister les identifiants de ", ["providers"], "."],
+  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."]
 }

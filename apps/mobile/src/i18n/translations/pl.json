@@ -14644,5 +14644,8 @@
   "3f48a92617b7e6ce": "Przypięte",
   "f505b62311ba6476": "Pozostałe środowiska",
   "3b4b7b3a42fdd919": ["Odepnij ", ["title"]],
-  "d026e4c5624bd14c": ["Przypnij ", ["title"]]
+  "d026e4c5624bd14c": ["Przypnij ", ["title"]],
+  "d512cc0c6fda5e54": "Szukanie zapisanych loginów…",
+  "e001c4742ca9efd1": ["Nie udało się wyświetlić loginów z ", ["providers"], "."],
+  "aef128eede7cb465": ["Brak zapisanych loginów dla ", ["host"], "."]
 }
