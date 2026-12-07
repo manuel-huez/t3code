@@ -13897,5 +13897,8 @@
   "56ef974c72b05473": "Hacer foto",
   "b3e9819921187846": "No se pudo abrir la cámara.",
   "ee904ce2d9eb12e8": "No se pudo cargar esta imagen.",
-  "3b4425712658dc07": "Permite que T3 Code añada fotos en Ajustes."
+  "3b4425712658dc07": "Permite que T3 Code añada fotos en Ajustes.",
+  "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
+  "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }
