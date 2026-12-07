@@ -2860,8 +2860,11 @@ const make = Effect.gen(function* () {
             ...(input.url === undefined ? {} : { url: input.url }),
             ...(input.placeholder === undefined ? {} : { placeholder: input.placeholder }),
             ...(delivery === "file" ? { delivery: "file" as const } : {}),
-            ...(input.fields === undefined ? {} : { fields: input.fields }),
-            ...(login ? { login: true as const } : {}),
+            ...(login
+              ? { login: true as const, fields: SecretRequests.LOGIN_FIELDS }
+              : input.fields === undefined
+                ? {}
+                : { fields: input.fields }),
             secretStatus,
           })
           .pipe(

@@ -1438,6 +1438,10 @@ it("requestSecret delivers a fields card as one file per field, and a login card
       status: "saved",
       secretRefs: { username: "secret-ref:username", password: "secret-ref:password" },
     });
-    expect(dispatched.at(-1)).toMatchObject({ secretStatus: "pending", login: true });
+    expect(dispatched.at(-1)).toMatchObject({
+      secretStatus: "pending",
+      login: true,
+      fields: SecretRequests.LOGIN_FIELDS,
+    });
   }).pipe(Effect.provide(layer), Effect.runPromise);
 });

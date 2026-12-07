@@ -55,8 +55,15 @@ const decodeStored = Schema.decodeUnknownOption(StoredSecret);
 type SecretRequestItem = Extract<OrchestrationV2TurnItem, { readonly type: "secret_request" }>;
 /** `undefined` names the value of a request without fields. */
 type FieldName = string | undefined;
-/** What a login card's typed form asks for; a saved login can add an `otp` ref. */
-const LOGIN_TYPED_FIELDS = ["username", "password"] as const;
+/**
+ * A login card's typed form. Also sent as `fields`, so clients that do not know `login` still show
+ * a form they can answer. No `otp`: those clients would require it.
+ */
+export const LOGIN_FIELDS = [
+  { name: "username", label: "Username", secret: false },
+  { name: "password", label: "Password" },
+] as const;
+const LOGIN_TYPED_FIELDS = LOGIN_FIELDS.map((field) => field.name);
 const typedFieldNames = (item: SecretRequestItem): ReadonlyArray<string> | undefined =>
   item.login ? LOGIN_TYPED_FIELDS : item.fields?.map((field) => field.name);
 const fieldNames = (item: SecretRequestItem): ReadonlyArray<FieldName> =>

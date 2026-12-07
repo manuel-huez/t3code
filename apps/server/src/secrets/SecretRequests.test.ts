@@ -95,7 +95,11 @@ const withService = <A, E>(
   options: {
     readonly threadId?: ThreadId;
     readonly delivery?: "file";
-    readonly fields?: ReadonlyArray<{ readonly name: string; readonly label: string }>;
+    readonly fields?: ReadonlyArray<{
+      readonly name: string;
+      readonly label: string;
+      readonly secret?: boolean;
+    }>;
     readonly login?: true;
     readonly directory?: string;
     readonly runStatus?: string;
@@ -321,7 +325,7 @@ it.effect("a login card lists only the site's logins and answers with live refs"
         state.values.set("fake://gh/otp", "222222");
         assert.equal(yield* service.consume({ ref: yield* ref("otp"), projectId }), "222222");
       }),
-    { login: true, resolver: layer },
+    { login: true, fields: SecretRequests.LOGIN_FIELDS, resolver: layer },
   );
 });
 
@@ -338,7 +342,8 @@ it.effect("a login card can be typed, and no other card lists logins", () =>
           const otp = yield* service.savedRef({ threadId, turnItemId, field: "otp" });
           assert.isTrue(Option.isNone(otp));
         }),
-      { login: true },
+      // Clients that do not know `login` answer the fields it also carries.
+      { login: true, fields: SecretRequests.LOGIN_FIELDS },
     );
     yield* withService(({ service }) =>
       Effect.gen(function* () {
