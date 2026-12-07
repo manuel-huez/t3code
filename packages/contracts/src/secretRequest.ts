@@ -1,7 +1,7 @@
 import * as Schema from "effect/Schema";
 
 import { ThreadId, TrimmedNonEmptyString, TurnItemId } from "./baseSchemas.ts";
-import { SecretReference } from "./secretReference.ts";
+import { SecretProviderId, SecretReference } from "./secretReference.ts";
 
 /** The http(s) page a secret card may open, or null for anything else. */
 export function secretRequestPageUrl(value: string): URL | null {
@@ -13,6 +13,34 @@ export function secretRequestPageUrl(value: string): URL | null {
     return null;
   }
 }
+
+/** Names one login a secret provider saved. */
+export const SecretRequestLoginChoice = Schema.Struct({
+  provider: SecretProviderId,
+  /** The provider's own id for the login. */
+  id: TrimmedNonEmptyString.check(Schema.isMaxLength(256)),
+});
+
+/** A login a secret provider saved for a login card's site. Never holds a secret. */
+export const SecretRequestLogin = SecretRequestLoginChoice.mapFields((fields) => ({
+  ...fields,
+  title: Schema.String,
+  username: Schema.optional(Schema.String),
+}));
+export type SecretRequestLogin = typeof SecretRequestLogin.Type;
+
+export const SecretRequestLoginsInput = Schema.Struct({
+  threadId: ThreadId,
+  turnItemId: TurnItemId,
+});
+export type SecretRequestLoginsInput = typeof SecretRequestLoginsInput.Type;
+
+export const SecretRequestLoginsResult = Schema.Struct({
+  logins: Schema.Array(SecretRequestLogin),
+  /** Labels of secret providers that could not list their logins. */
+  unreadable: Schema.Array(Schema.String),
+});
+export type SecretRequestLoginsResult = typeof SecretRequestLoginsResult.Type;
 
 /** Server stores the value under a one-use SecretRef; the thread learns only status. */
 export const SecretRequestAnswerInput = Schema.Struct({
@@ -28,6 +56,11 @@ export const SecretRequestAnswerInput = Schema.Struct({
     Schema.Struct({ type: Schema.Literal("decline") }),
     /** Read once through a configured secret provider; only servers advertising `secretRequestReferences` accept it. */
     Schema.Struct({ type: Schema.Literal("reference"), reference: SecretReference }),
+    /** A login card only: the server reads this saved login's parts through its provider. */
+    Schema.Struct({
+      type: Schema.Literal("login"),
+      login: SecretRequestLoginChoice,
+    }),
   ]),
 });
 export type SecretRequestAnswerInput = typeof SecretRequestAnswerInput.Type;
@@ -50,6 +83,8 @@ const SECRET_REQUEST_FAILURE_MESSAGES = {
   agent_stopped: "The agent that asked has stopped, so this secret can't be used.",
   store_failed: "Could not store the secret.",
   reference_unreadable: "Could not read the secret from the secret provider.",
+  not_a_login_request: "This request does not ask for a website login.",
+  login_unavailable: "That login is gone or is not saved for this site.",
   record_failed: "Saved the secret, but could not update the request.",
   invalid_ref: "That secretRef is not valid.",
   read_failed: "Could not read the secret.",

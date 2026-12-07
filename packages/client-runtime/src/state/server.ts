@@ -2149,6 +2149,10 @@ export function createServerEnvironmentAtoms<R, E>(
         );
       },
     }),
+    secretRequestLogins: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:secrets:request-logins",
+      tag: WS_METHODS.secretsListRequestLogins,
+    }),
     scheduledTaskWebhookDeliveries: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:scheduled-task:webhook-deliveries",
       tag: WS_METHODS.scheduledTasksListWebhookDeliveries,

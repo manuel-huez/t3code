@@ -875,6 +875,8 @@ describe("ProviderInstanceRegistry secret environment", () => {
     };
     const gate = Deferred.makeUnsafe<void>();
     const resolver = Layer.succeed(SecretResolver.SecretResolver, {
+      logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+      loginReferences: () => Effect.undefined,
       label: (provider) => Effect.succeed(provider),
       read: (references) =>
         Deferred.await(gate).pipe(
