@@ -13942,5 +13942,8 @@
   "56ef974c72b05473": "Prendre une photo",
   "b3e9819921187846": "Impossible d’ouvrir l’appareil photo.",
   "ee904ce2d9eb12e8": "Impossible de charger cette image.",
-  "3b4425712658dc07": "Autorisez T3 Code à ajouter des photos dans Réglages."
+  "3b4425712658dc07": "Autorisez T3 Code à ajouter des photos dans Réglages.",
+  "d512cc0c6fda5e54": "Recherche des identifiants enregistrés…",
+  "e001c4742ca9efd1": ["Impossible de lister les identifiants de ", ["providers"], "."],
+  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."]
 }

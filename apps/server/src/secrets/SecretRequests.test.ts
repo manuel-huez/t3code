@@ -37,7 +37,19 @@ const FAKE_KIND = SecretProviderKind.make("fake");
 const vault = SecretProviderId.make("vault");
 /** Reads `fake://` references from `values` while unlocked, as a password manager would. */
 const fakeVault = () => {
-  const state = { unlocked: true, values: new Map([["fake://github/token", "ghp_from_vault"]]) };
+  const state = {
+    unlocked: true,
+    values: new Map([
+      ["fake://github/token", "ghp_from_vault"],
+      ["fake://gh/username", "octocat"],
+      ["fake://gh/password", "hunter2"],
+      ["fake://gh/otp", "111111"],
+    ]),
+  };
+  const logins = [
+    { id: "gh", title: "GitHub", username: "octocat", urls: ["github.com"] },
+    { id: "bank", title: "Bank", username: "me", urls: ["https://bank.example"] },
+  ];
   const driver = defineSecretProviderDriver({
     kind: FAKE_KIND,
     definition: defineSecretProvider({
@@ -52,6 +64,18 @@ const fakeVault = () => {
       Effect.sync(() =>
         references.map((reference) => (state.unlocked ? state.values.get(reference) : undefined)),
       ),
+    logins: {
+      list: () => Effect.succeed(logins),
+      references: (_config, id) =>
+        Effect.succeed(
+          logins.find((login) => login.id === id) && {
+            urls: logins.find((login) => login.id === id)!.urls,
+            username: `fake://${id}/username`,
+            password: `fake://${id}/password`,
+            otp: `fake://${id}/otp`,
+          },
+        ),
+    },
   });
   return {
     state,
@@ -72,6 +96,7 @@ const withService = <A, E>(
     readonly threadId?: ThreadId;
     readonly delivery?: "file";
     readonly fields?: ReadonlyArray<{ readonly name: string; readonly label: string }>;
+    readonly login?: true;
     readonly directory?: string;
     readonly runStatus?: string;
     readonly removeFails?: boolean;
@@ -152,6 +177,7 @@ const withService = <A, E>(
                   url: "https://github.com/settings/tokens",
                   ...(options.delivery === undefined ? {} : { delivery: options.delivery }),
                   ...(options.fields === undefined ? {} : { fields: options.fields }),
+                  ...(options.login === undefined ? {} : { login: options.login }),
                   secretStatus,
                 },
               ],
@@ -257,6 +283,70 @@ it.effect(
       { resolver: layer },
     );
   },
+);
+
+it.effect("a login card lists only the site's logins and answers with live refs", () => {
+  const { state, layer } = fakeVault();
+  return withService(
+    ({ service, dispatched }) =>
+      Effect.gen(function* () {
+        const listed = yield* service.logins({ threadId, turnItemId });
+        assert.deepEqual(listed, {
+          logins: [{ provider: vault, id: "gh", title: "GitHub", username: "octocat" }],
+          unreadable: [],
+        });
+        assert.notInclude(JSON.stringify(listed), "hunter2");
+
+        const otherSite = yield* service
+          .answer({
+            threadId,
+            turnItemId,
+            answer: { type: "login", login: { provider: vault, id: "bank" } },
+          })
+          .pipe(Effect.flip);
+        assert.equal(otherSite.reason, "login_unavailable");
+        assert.deepEqual(dispatched, []);
+
+        yield* service.answer({
+          threadId,
+          turnItemId,
+          answer: { type: "login", login: { provider: vault, id: "gh" } },
+        });
+        assert.include(dispatched[0] as object, { secretStatus: "saved", login: true });
+        const ref = (field: string) =>
+          service.savedRef({ threadId, turnItemId, field }).pipe(Effect.map(Option.getOrThrow));
+        assert.equal(yield* service.consume({ ref: yield* ref("username"), projectId }), "octocat");
+        assert.equal(yield* service.consume({ ref: yield* ref("password"), projectId }), "hunter2");
+        // The code is read when used, not when the card was answered.
+        state.values.set("fake://gh/otp", "222222");
+        assert.equal(yield* service.consume({ ref: yield* ref("otp"), projectId }), "222222");
+      }),
+    { login: true, resolver: layer },
+  );
+});
+
+it.effect("a login card can be typed, and no other card lists logins", () =>
+  Effect.gen(function* () {
+    yield* withService(
+      ({ service }) =>
+        Effect.gen(function* () {
+          yield* service.answer({
+            threadId,
+            turnItemId,
+            answer: { type: "save", values: { username: "me", password: "pw" } },
+          });
+          const otp = yield* service.savedRef({ threadId, turnItemId, field: "otp" });
+          assert.isTrue(Option.isNone(otp));
+        }),
+      { login: true },
+    );
+    yield* withService(({ service }) =>
+      Effect.gen(function* () {
+        const listed = yield* service.logins({ threadId, turnItemId }).pipe(Effect.flip);
+        assert.equal(listed.reason, "not_a_login_request");
+      }),
+    );
+  }),
 );
 
 it.effect("a ref only works in the project it was entered for", () =>
