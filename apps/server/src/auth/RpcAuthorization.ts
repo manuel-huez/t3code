@@ -151,6 +151,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.workflowsAbout]: AuthOrchestrationReadScope,
   [WS_METHODS.workflowsGetDefinition]: AuthFilesystemReadScope,
   [WS_METHODS.secretsAnswerRequest]: AuthOrchestrationOperateScope,
+  [WS_METHODS.secretsListRequestLogins]: AuthOrchestrationOperateScope,
   [WS_METHODS.agentFeedbackAnswerRequest]: AuthOrchestrationOperateScope,
   // Delivery logs hold request bodies, so they need the same scope as the URL.
   [WS_METHODS.scheduledTasksListWebhookDeliveries]: AuthOrchestrationOperateScope,
@@ -359,11 +360,17 @@ const requiredScopesForRpcCall = (
   ) {
     return [AuthSettingsWriteScope, AuthProvidersManageScope];
   }
-  // A reference answer has the server read a secret the caller names, as a saved reference does.
-  // Typed values can use any field names, so the answer's type decides, not its shape.
+  // A reference or login answer has the server read a secret the caller names, as a saved
+  // reference does; listing logins reads the provider too. Typed values can use any field names,
+  // so the answer's type decides, not its shape.
+  const answerType =
+    method === WS_METHODS.secretsAnswerRequest
+      ? decodeSecretRequestAnswer(payload).answer.type
+      : undefined;
   if (
-    method === WS_METHODS.secretsAnswerRequest &&
-    decodeSecretRequestAnswer(payload).answer.type === "reference"
+    method === WS_METHODS.secretsListRequestLogins ||
+    answerType === "reference" ||
+    answerType === "login"
   ) {
     return [AuthOrchestrationOperateScope, AuthProvidersManageScope];
   }

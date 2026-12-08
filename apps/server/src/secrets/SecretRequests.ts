@@ -1,15 +1,17 @@
 // Answers stay in the secret store behind one-use refs; orchestration records only request status.
 // Consuming tools keep values out of transcripts, projections, clients and model context.
 // A `file` request instead moves its value to an owner-only file for the agent's own shell.
-// A secret the user pasted in chat goes straight to such a file, with no card.
+// A pasted secret goes straight to such a file; a login card can answer with a provider's login.
 import {
   CommandId,
   SecretRef,
+  SecretReference,
   SecretRequestError,
   type OrchestrationV2TurnItem,
   type ProjectId,
-  type SecretReference,
   type SecretRequestAnswerInput,
+  type SecretRequestLoginsInput,
+  type SecretRequestLoginsResult,
   type ThreadId,
 } from "@t3tools/contracts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
@@ -39,7 +41,13 @@ const STORE_NAME_PATTERN = /^(secret-request-[0-9a-f]{32})\.bin$/;
 const FILE_NAME_PATTERN = /^[0-9a-f]{32}(\.partial)?$/;
 
 const StoredSecret = Schema.fromJsonString(
-  Schema.Struct({ projectId: Schema.String, value: Schema.String, savedAt: Schema.Number }),
+  Schema.Struct({
+    projectId: Schema.String,
+    value: Schema.String,
+    savedAt: Schema.Number,
+    /** Read when the ref is used instead of `value`, for a one-time code that changes. */
+    reference: Schema.optional(SecretReference),
+  }),
 );
 const encodeStored = Schema.encodeEffect(StoredSecret);
 const decodeStored = Schema.decodeUnknownOption(StoredSecret);
@@ -47,24 +55,38 @@ const decodeStored = Schema.decodeUnknownOption(StoredSecret);
 type SecretRequestItem = Extract<OrchestrationV2TurnItem, { readonly type: "secret_request" }>;
 /** `undefined` names the value of a request without fields. */
 type FieldName = string | undefined;
+/**
+ * A login card's typed form. Also sent as `fields`, so clients that do not know `login` still show
+ * a form they can answer. No `otp`: those clients would require it.
+ */
+export const LOGIN_FIELDS = [
+  { name: "username", label: "Username", secret: false },
+  { name: "password", label: "Password" },
+] as const;
+const LOGIN_TYPED_FIELDS = LOGIN_FIELDS.map((field) => field.name);
+const typedFieldNames = (item: SecretRequestItem): ReadonlyArray<string> | undefined =>
+  item.login ? LOGIN_TYPED_FIELDS : item.fields?.map((field) => field.name);
 const fieldNames = (item: SecretRequestItem): ReadonlyArray<FieldName> =>
-  item.fields?.map((field) => field.name) ?? [undefined];
+  item.login ? [...LOGIN_TYPED_FIELDS, "otp"] : (typedFieldNames(item) ?? [undefined]);
+
+/** A value to store, or a reference to read each time its ref is used. */
+type StoredValue = string | { readonly reference: SecretReference };
 
 /** The answer's value per field, or undefined when it does not answer exactly those fields. */
 function answerValues(
   item: SecretRequestItem,
-  answer: Exclude<SecretRequestAnswerInput["answer"], { readonly type: "decline" }>,
-): ReadonlyArray<readonly [FieldName, string]> | undefined {
-  if (item.fields === undefined)
-    return "secret" in answer ? [[undefined, answer.secret]] : undefined;
+  answer: Extract<SecretRequestAnswerInput["answer"], { readonly type: "save" }>,
+): ReadonlyArray<readonly [FieldName, StoredValue]> | undefined {
+  const names = typedFieldNames(item);
+  if (names === undefined) return "secret" in answer ? [[undefined, answer.secret]] : undefined;
   if (!("values" in answer)) return undefined;
   const { values } = answer;
-  if (Object.keys(values).length !== item.fields.length) return undefined;
+  if (Object.keys(values).length !== names.length) return undefined;
   const entries: Array<readonly [string, string]> = [];
-  for (const field of item.fields) {
-    const value = Object.hasOwn(values, field.name) ? values[field.name] : undefined;
+  for (const name of names) {
+    const value = Object.hasOwn(values, name) ? values[name] : undefined;
     if (value === undefined) return undefined;
-    entries.push([field.name, value]);
+    entries.push([name, value]);
   }
   return entries;
 }
@@ -73,10 +95,16 @@ export class SecretRequests extends Context.Service<
   SecretRequests,
   {
     readonly answer: (input: SecretRequestAnswerInput) => Effect.Effect<void, SecretRequestError>;
+    /** `field` names one value of a card with fields or a login card. */
     readonly savedRef: (input: {
       readonly threadId: ThreadId;
       readonly turnItemId: string;
+      readonly field?: string;
     }) => Effect.Effect<Option.Option<SecretRef>>;
+    /** Logins the configured secret providers saved for a pending login card's site. */
+    readonly logins: (
+      input: SecretRequestLoginsInput,
+    ) => Effect.Effect<SecretRequestLoginsResult, SecretRequestError>;
     readonly consume: (input: {
       readonly ref: SecretRef;
       readonly projectId: ProjectId;
@@ -136,31 +164,29 @@ const make = Effect.gen(function* () {
       refFor(threadId, item.id, field).pipe(Effect.flatMap((ref) => removeLogged(storeName(ref)))),
     );
 
-  const readReference = Effect.fn("SecretRequests.readReference")(function* (
-    reference: SecretReference,
+  /** Values in input order; the provider is asked once for all of them. */
+  const readReferences = Effect.fn("SecretRequests.readReferences")(function* (
+    references: ReadonlyArray<SecretReference>,
   ) {
     // The resolver keeps failed reads for the server's life; a retry after unlocking must re-read.
-    yield* resolver.invalidate([reference]);
-    const [value] = yield* resolver.read([reference]);
-    if (value === undefined || value.trim() === "") {
+    yield* resolver.invalidate(references);
+    const values = yield* resolver.read(references);
+    const unreadable = references.find((_, index) => !values[index]?.trim());
+    if (unreadable !== undefined) {
       return yield* new SecretRequestError({
         reason: "reference_unreadable",
-        provider: yield* resolver.label(reference.provider),
+        provider: yield* resolver.label(unreadable.provider),
       });
     }
-    return value;
+    return values.map((value) => value ?? "");
   });
+  const readReference = (reference: SecretReference) =>
+    readReferences([reference]).pipe(Effect.map(([value]) => value ?? ""));
 
-  // One answer at a time: fields are stored one by one, so two racing answers could otherwise
-  // each keep some of their values on one card.
-  const answerLock = yield* Semaphore.make(1);
-  const answer: SecretRequests["Service"]["answer"] = Effect.fn("SecretRequests.answer")(function* (
-    input,
-  ) {
-    yield* Effect.annotateCurrentSpan({
-      "orchestration_v2.thread_id": input.threadId,
-      "secret_request.answer": input.answer.type,
-    });
+  const pendingItem = Effect.fn("SecretRequests.pendingItem")(function* (input: {
+    readonly threadId: ThreadId;
+    readonly turnItemId: string;
+  }) {
     const records = yield* threadManagement
       .getThreadRecords(input.threadId, ["runs", "turnItems"], {
         turnItemTypes: ["secret_request"],
@@ -178,24 +204,83 @@ const make = Effect.gen(function* () {
     if (run === undefined || ThreadManagementService.isTerminalRunStatus(run.status)) {
       return yield* new SecretRequestError({ reason: "agent_stopped" });
     }
+    return { item, runId: item.runId, nodeId: item.nodeId, projectId: records.thread.projectId };
+  });
+
+  /** A login card's site; only a card the agent asked as a login has one. */
+  const loginSite = (item: SecretRequestItem) =>
+    item.login && item.url !== undefined
+      ? Effect.succeed(item.url)
+      : Effect.fail(new SecretRequestError({ reason: "not_a_login_request" }));
+
+  const logins: SecretRequests["Service"]["logins"] = Effect.fn("SecretRequests.logins")(
+    function* (input) {
+      const { item } = yield* pendingItem(input);
+      const found = yield* resolver.logins(yield* loginSite(item));
+      yield* Effect.annotateCurrentSpan({ "secret_request.logins": found.logins.length });
+      return {
+        logins: found.logins,
+        unreadable: yield* Effect.forEach(found.unreadable, resolver.label),
+      };
+    },
+  );
+
+  // The password is read now, so a login that cannot be read leaves the card open. The one-time
+  // code is read when the agent uses its ref, so it is still current then.
+  const readLogin = Effect.fn("SecretRequests.readLogin")(function* (
+    item: SecretRequestItem,
+    login: Extract<SecretRequestAnswerInput["answer"], { readonly type: "login" }>["login"],
+  ) {
+    const references = yield* resolver.loginReferences(login, yield* loginSite(item));
+    if (references === undefined) {
+      return yield* new SecretRequestError({ reason: "login_unavailable" });
+    }
+    const [username = "", password = ""] = yield* readReferences([
+      references.username,
+      references.password,
+    ]);
+    const values: Array<readonly [FieldName, StoredValue]> = [
+      ["username", username],
+      ["password", password],
+    ];
+    if (references.otp !== undefined) values.push(["otp", { reference: references.otp }]);
+    return values;
+  });
+
+  // One answer at a time: fields are stored one by one, so two racing answers could otherwise
+  // each keep some of their values on one card.
+  const answerLock = yield* Semaphore.make(1);
+  const answer: SecretRequests["Service"]["answer"] = Effect.fn("SecretRequests.answer")(function* (
+    input,
+  ) {
+    yield* Effect.annotateCurrentSpan({
+      "orchestration_v2.thread_id": input.threadId,
+      "secret_request.answer": input.answer.type,
+    });
+    const { item, runId, nodeId, projectId } = yield* pendingItem(input);
     // Create before recording so racing answers cannot overwrite values or show saved before storage.
     // Existing values on pending cards finish earlier saves whose recording failed.
-    const values =
-      input.answer.type === "decline"
+    const answer = input.answer;
+    const values: ReadonlyArray<readonly [FieldName, StoredValue]> | undefined =
+      answer.type === "decline"
         ? undefined
-        : input.answer.type === "reference" && item.fields === undefined
-          ? [[undefined, yield* readReference(input.answer.reference)] as const]
-          : (answerValues(item, input.answer) ??
-            (yield* new SecretRequestError({ reason: "fields_mismatch" })));
+        : answer.type === "login"
+          ? yield* readLogin(item, answer.login)
+          : answer.type === "reference"
+            ? item.fields === undefined && !item.login
+              ? [[undefined, yield* readReference(answer.reference)]]
+              : yield* new SecretRequestError({ reason: "fields_mismatch" })
+            : (answerValues(item, answer) ??
+              (yield* new SecretRequestError({ reason: "fields_mismatch" })));
     if (values !== undefined) {
       const savedAt = yield* Clock.currentTimeMillis;
       // Cleared when interrupted too, or a retry would keep these values beside its own.
       yield* Effect.forEach(values, ([field, value]) =>
         Effect.gen(function* () {
           const encoded = yield* encodeStored({
-            projectId: records.thread.projectId,
-            value,
+            projectId,
             savedAt,
+            ...(typeof value === "string" ? { value } : { value: "", reference: value.reference }),
           }).pipe(Effect.orDie);
           yield* store
             .create(
@@ -217,8 +302,8 @@ const make = Effect.gen(function* () {
         type: "secret_request.record",
         commandId: CommandId.make(`secret-request:${item.id}:${secretStatus}`),
         threadId: input.threadId,
-        runId: item.runId,
-        nodeId: item.nodeId,
+        runId,
+        nodeId,
         turnItemId: item.id,
         label: item.label,
         reason: item.reason,
@@ -226,6 +311,7 @@ const make = Effect.gen(function* () {
         ...(item.placeholder === undefined ? {} : { placeholder: item.placeholder }),
         ...(item.delivery === undefined ? {} : { delivery: item.delivery }),
         ...(item.fields === undefined ? {} : { fields: item.fields }),
+        ...(item.login === undefined ? {} : { login: item.login }),
         secretStatus,
       })
       .pipe(
@@ -252,7 +338,7 @@ const make = Effect.gen(function* () {
 
   const savedRef: SecretRequests["Service"]["savedRef"] = Effect.fn("SecretRequests.savedRef")(
     function* (input) {
-      const ref = yield* refFor(input.threadId, input.turnItemId);
+      const ref = yield* refFor(input.threadId, input.turnItemId, input.field);
       const stored = yield* store.get(storeName(ref)).pipe(Effect.orElseSucceed(Option.none));
       return Option.map(stored, () => ref);
     },
@@ -300,7 +386,8 @@ const make = Effect.gen(function* () {
       yield* removeLogged(storeName(input.ref));
       return yield* new SecretRequestError({ reason: "ref_expired" });
     }
-    return decoded.value.value;
+    const { reference } = decoded.value;
+    return reference === undefined ? decoded.value.value : yield* readReference(reference);
   });
 
   const consumeRef = Effect.fn("SecretRequests.consumeRef")(function* (input: {
@@ -444,7 +531,7 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return SecretRequests.of({ answer, savedRef, consume, saveToFile, savePasted });
+  return SecretRequests.of({ answer, savedRef, logins, consume, saveToFile, savePasted });
 });
 
 export const layer = Layer.effect(SecretRequests, make);
