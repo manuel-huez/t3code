@@ -22046,5 +22046,36 @@
   "b04d07a7e53f477b": "音声入力を文字起こしする OpenRouter のモデル。",
   "e7099a2abf7a2773": "tts 音声合成 読み上げ 音声 再生 Grok OpenRouter ElevenLabs",
   "9cbfb8fc9be6b579": ["プルリクエスト ", ["references"], " を監視中"],
-  "8aa9ad39cfb09049": "リレーがこの環境からのエージェントアクティビティの更新を制限しています。"
+  "8aa9ad39cfb09049": "リレーがこの環境からのエージェントアクティビティの更新を制限しています。",
+  "509a461bc24d0107": "Attachments",
+  "594c5908a935e365": "Logs",
+  "da5332745b37fba1": "T3 caches",
+  "db7acf65f741103c": "Other T3 data",
+  "d442ffb4bc8bd812": "Agent temp files",
+  "98287e9b35b4f162": "Tool caches",
+  "d259c3670cbbe67d": "Scratch files that agents and their commands write while they work, in the folder set by TMPDIR. Other programs on this machine can also write here.",
+  "df8beea00d0a73dd": "Caches of build tools, package managers and linters that agents run, such as Go, npm and pip. Other programs on this machine share this folder.",
+  "c5d947e133b158fd": [["agent"], " data"],
+  "9d660beab0e03857": "Agent data",
+  "1689ed435e319330": "Disk usage",
+  "0802edd8a460587c": "Rescan disk usage",
+  "7a6d26a0dbc1b626": "Disk Used",
+  "178b3ecae8dba7f9": "Free",
+  "09043b6039da432b": "Disk Size",
+  "8106e6495d206e96": "T3 Data",
+  "52b740c44fc16d43": "Allocated size of the T3 home directory and any worktree folder outside it, measured by a background scan. Agent data, agent temp file and tool cache rows are not included.",
+  "4fe3f95007a80bb2": "The last disk scan failed. Rescan to try again.",
+  "5e4172ced7f6928f": "Path",
+  "b82703b54794f1a9": "Of Disk Used",
+  "7c4bc288cfb8e392": "Size",
+  "ae8cee95cf741d71": [
+    [
+      "count",
+      "plural",
+      { "one": [["count"], " smaller item"], "other": [["count"], " smaller items"] }
+    ]
+  ],
+  "7b0ed07de9f8efdb": "The breakdown needs the resource monitor, which is not running on this server.",
+  "14ed3e8783c683f9": "No breakdown yet.",
+  "3490d77cc0087dd4": "Measuring what T3 stores on this disk…"
 }
