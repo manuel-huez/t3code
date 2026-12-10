@@ -586,6 +586,8 @@ describe("device setup consent", () => {
 });
 
 const layerSecretResolver = Layer.succeed(SecretResolver.SecretResolver, {
+  logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+  loginReferences: () => Effect.undefined,
   label: (provider) => Effect.succeed(provider),
   read: (references) => Effect.succeed(references.map(() => undefined)),
   invalidate: () => Effect.void,

@@ -23260,5 +23260,8 @@
   ],
   "7b0ed07de9f8efdb": "The breakdown needs the resource monitor, which is not running on this server.",
   "14ed3e8783c683f9": "No breakdown yet.",
-  "3490d77cc0087dd4": "Measuring what T3 stores on this disk…"
+  "3490d77cc0087dd4": "Measuring what T3 stores on this disk…",
+  "d512cc0c6fda5e54": "Procurando logins salvos…",
+  "e001c4742ca9efd1": ["Não foi possível listar os logins de ", ["providers"], "."],
+  "aef128eede7cb465": ["Nenhum login salvo para ", ["host"], "."]
 }

@@ -14141,5 +14141,8 @@
   ],
   "7a101aceb8045610": [
     ["count", "plural", { "one": [["count"], " läuft"], "other": [["count"], " laufen"] }]
-  ]
+  ],
+  "d512cc0c6fda5e54": "Gespeicherte Logins werden gesucht…",
+  "e001c4742ca9efd1": ["Logins konnten nicht aufgelistet werden aus ", ["providers"], "."],
+  "aef128eede7cb465": ["Keine gespeicherten Logins für ", ["host"], "."]
 }

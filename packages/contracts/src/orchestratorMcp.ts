@@ -1016,6 +1016,10 @@ export const OrchestratorMcpRequestSecretInput = Schema.Struct({
   value: Schema.optional(PastedSecretValue).annotate({
     description: "Pasted in this thread; no card.",
   }),
+  login: Schema.optional(Schema.Boolean).annotate({
+    description:
+      "Website login for `url`, the sign-in page. User picks a saved login or types one. Returns `secretRefs`.",
+  }),
   /** Default 10 minutes. */
   timeoutMs: Schema.optional(
     Schema.Int.check(Schema.isBetween({ minimum: 1_000, maximum: 60 * 60 * 1_000 })),
@@ -1045,6 +1049,16 @@ export const OrchestratorMcpRequestSecretResult = Schema.Union([
     files: Schema.Record(Schema.String, Schema.String).annotate({
       description: "One file per field name, used like `file`.",
     }),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("saved"),
+    secretRefs: Schema.Struct({
+      username: SecretRef,
+      password: SecretRef,
+      otp: Schema.optional(SecretRef).annotate({
+        description: "One-time code, read when used. Only if the saved login has one.",
+      }),
+    }).annotate({ description: "A `login` request's one-use refs, used like `secretRef`." }),
   }),
   Schema.Struct({
     status: Schema.Literals(["declined", "cancelled", "timed_out"]).annotate({
