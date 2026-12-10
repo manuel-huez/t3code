@@ -59,7 +59,7 @@ vi.mock(import("./useScopedSettings"), async (original) => ({
   useScopedSettings: ((select: (settings: typeof state) => unknown) => select(state)) as never,
 }));
 
-import { StatBlock } from "./DiagnosticsSettings";
+import { StatBlock } from "./diagnosticsLayout";
 
 it("names diagnostics stat details buttons in the selected language", async () => {
   await using _screen = await render(
