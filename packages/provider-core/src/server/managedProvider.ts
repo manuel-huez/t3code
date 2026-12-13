@@ -696,7 +696,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
           recheckPending && Duration.toMillis(Duration.fromInputUnsafe(configuredInterval)) > 0
             ? FAILED_CHECK_RECHECK_DELAY
             : configuredInterval;
-        // @effect-diagnostics-next-line raceFirstWithSleepToTimeout:off - races the interval against a settings-change signal, not a timeout
+        // oxlint-disable-next-line effecttsgo/race-first-with-sleep-to-timeout -- races the interval against a settings-change signal, not a timeout
         return Effect.raceFirst(
           Effect.sleep(
             Duration.toMillis(Duration.fromInputUnsafe(refreshInterval)) <= 0
@@ -752,7 +752,7 @@ export const makeManagedServerProvider = Effect.fn("makeManagedServerProvider")(
       .resolveMaintenance({ fresh: true })
       .pipe(Effect.andThen(refreshSnapshot), Effect.tapError(Effect.logError), Effect.orDie),
     applyUsageLimits,
-    refreshUsage: refreshUsage(),
+    refreshUsage: () => refreshUsage(),
     get streamChanges() {
       return Stream.fromPubSub(changesPubSub);
     },
