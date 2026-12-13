@@ -25,3 +25,12 @@ When an agent calls `request_secret`, T3 Code displays a private card in the thr
 
 - Enter a value (or pick a 1Password reference if configured and permitted) and click **Save securely**, or **Decline**.
 - Values never appear in conversation history. For T3 tools, the secret is passed directly without exposing it to the agent; for shell commands, the card tells you that the value is written to a private temporary file readable by the agent's commands for ~24 hours.
+
+### Website logins
+
+An agent can ask for a login for a website, for example to sign in through the browser panel. The card lists the 1Password Login items saved for that site, showing only their titles and usernames. Tap one to send its username, password and one-time code (if the item has one), or type a username and password, or **Decline**.
+
+- The agent gets one-use references it can type into a page. It never sees the password.
+- A login saved for `example.com` also matches `login.example.com`. A login saved for `login.example.com` does not match `example.com`.
+- The one-time code is read when the agent uses it, so it is still current.
+- Listing logins needs a 1Password provider and the same permission as picking a reference.

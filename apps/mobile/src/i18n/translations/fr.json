@@ -14207,5 +14207,8 @@
   ],
   "c868b348e6b2f4b0": "Retirer de la file d’attente",
   "a8edc9a3b31cf829": "Retirer de la file d’attente ?",
-  "eaf3beb8101eccd9": "Aucune sélection"
+  "eaf3beb8101eccd9": "Aucune sélection",
+  "d512cc0c6fda5e54": "Recherche des identifiants enregistrés…",
+  "e001c4742ca9efd1": ["Impossible de lister les identifiants de ", ["providers"], "."],
+  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."]
 }

@@ -31,6 +31,8 @@ const hosts = {
 function countingResolver() {
   const reads: Array<string> = [];
   const resolver = SecretResolver.SecretResolver.of({
+    logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+    loginReferences: () => Effect.undefined,
     label: (provider) => Effect.succeed(provider),
     read: (references) =>
       Effect.sync(() =>
@@ -83,6 +85,8 @@ it.effect("reads a collected reference again once it is invalidated", () =>
     let current = "stale";
     const cache = new Map<string, string>();
     const resolver = SecretResolver.SecretResolver.of({
+      logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+      loginReferences: () => Effect.undefined,
       label: (provider) => Effect.succeed(provider),
       read: (references) =>
         Effect.sync(() =>

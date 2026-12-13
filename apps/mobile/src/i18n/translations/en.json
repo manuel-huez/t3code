@@ -13939,5 +13939,8 @@
   ],
   "c868b348e6b2f4b0": "Remove from queue",
   "a8edc9a3b31cf829": "Remove from queue?",
-  "eaf3beb8101eccd9": "None selected"
+  "eaf3beb8101eccd9": "None selected",
+  "d512cc0c6fda5e54": "Looking for saved logins…",
+  "e001c4742ca9efd1": ["Could not list logins from ", ["providers"], "."],
+  "aef128eede7cb465": ["No saved logins for ", ["host"], "."]
 }

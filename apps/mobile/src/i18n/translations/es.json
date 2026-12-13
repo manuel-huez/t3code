@@ -14166,5 +14166,8 @@
   ],
   "c868b348e6b2f4b0": "Quitar de la cola",
   "a8edc9a3b31cf829": "¿Quitar de la cola?",
-  "eaf3beb8101eccd9": "Ninguna opción seleccionada"
+  "eaf3beb8101eccd9": "Ninguna opción seleccionada",
+  "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
+  "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }

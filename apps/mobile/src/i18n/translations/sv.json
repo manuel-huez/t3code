@@ -14023,5 +14023,8 @@
   ],
   "c868b348e6b2f4b0": "Ta bort från kön",
   "a8edc9a3b31cf829": "Ta bort från kön?",
-  "eaf3beb8101eccd9": "Inget valt"
+  "eaf3beb8101eccd9": "Inget valt",
+  "d512cc0c6fda5e54": "Söker efter sparade inloggningar…",
+  "e001c4742ca9efd1": ["Kunde inte lista inloggningar från ", ["providers"], "."],
+  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."]
 }
