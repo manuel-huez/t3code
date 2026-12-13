@@ -10,7 +10,13 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { piUsageReader, type PiUsageReaderEnv } from "./usage.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import {
+  piUsageReader,
+  resolvePiAgentDir,
+  resolvePiSessionsDir,
+  type PiUsageReaderEnv,
+} from "./usage.ts";
 import { PiMaintenanceResolver } from "./maintenance.ts";
 import { makePiTextGeneration } from "./textGeneration.ts";
 import { PiAdapterV2Driver, type PiAdapterV2DriverEnv } from "./adapter.ts";
@@ -194,6 +200,18 @@ export const PiDriver: ProviderDriver<PiSettings, PiDriverEnv, PiUsageReaderEnv>
       displayName,
       accentColor,
       enabled,
+      dataDirectories: HostProcess.HomeDirectory.pipe(
+        Effect.flatMap((home) =>
+          resolvePiSessionsDir(processEnv, home).pipe(
+            Effect.map((sessionsDir) => [
+              resolvePiAgentDir(processEnv, home, pathService),
+              sessionsDir,
+            ]),
+          ),
+        ),
+        Effect.provideService(FileSystem.FileSystem, fileSystem),
+        Effect.provideService(Path.Path, pathService),
+      ),
       snapshot,
       snapshotForCwd: (workspaceCwd) =>
         !effectiveConfig.enabled
