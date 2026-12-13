@@ -178,6 +178,8 @@ const fakePool = (
 
 const makeSecretResolver = (values: Record<string, string> = {}) =>
   Layer.succeed(SecretResolver.SecretResolver, {
+    logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+    loginReferences: () => Effect.undefined,
     read: (references) =>
       Effect.succeed(references.map((reference) => values[reference.reference])),
     invalidate: () => Effect.void,

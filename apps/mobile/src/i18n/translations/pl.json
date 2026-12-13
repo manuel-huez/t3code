@@ -15307,5 +15307,8 @@
   "86542df2932ed704": "Przesunięcie do końca uruchamia pierwszy przycisk. Opcja „Uśpij” otwiera wybór godziny.",
   "a244ed9424fae977": "Przywróć domyślne akcje przesunięcia",
   "2e7e31ce49484ffa": ["Otwiera wątek. Przesuń w lewo, aby zobaczyć akcje ", ["actions"], "."],
-  "21b356f469c39669": "Nieczytane"
+  "21b356f469c39669": "Nieczytane",
+  "d512cc0c6fda5e54": "Szukanie zapisanych loginów…",
+  "e001c4742ca9efd1": ["Nie udało się wyświetlić loginów z ", ["providers"], "."],
+  "aef128eede7cb465": ["Brak zapisanych loginów dla ", ["host"], "."]
 }
