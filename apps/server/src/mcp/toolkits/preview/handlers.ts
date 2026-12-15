@@ -154,6 +154,7 @@ const typeText = Effect.fn("PreviewToolkit.typeText")(function* (
   return yield* invokeTargeted<object>("type", { ...rest, text: value }, input.timeoutMs).pipe(
     Effect.mapError(
       () =>
+        // oxlint-disable-next-line t3code/require-error-cause -- the failure can quote the typed secret.
         new OrchestratorMcpFailure({ code: "orchestration_error", message: SECRET_TYPE_FAILED }),
     ),
   );
