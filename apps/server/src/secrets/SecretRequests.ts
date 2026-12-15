@@ -63,32 +63,37 @@ export const LOGIN_FIELDS = [
   { name: "username", label: "Username", secret: false },
   { name: "password", label: "Password" },
 ] as const;
-const LOGIN_TYPED_FIELDS = LOGIN_FIELDS.map((field) => field.name);
-const typedFieldNames = (item: SecretRequestItem): ReadonlyArray<string> | undefined =>
-  item.login ? LOGIN_TYPED_FIELDS : item.fields?.map((field) => field.name);
+const typedFields = (
+  item: SecretRequestItem,
+): ReadonlyArray<{ readonly name: string; readonly optional?: boolean | undefined }> | undefined =>
+  item.login ? LOGIN_FIELDS : item.fields;
 const fieldNames = (item: SecretRequestItem): ReadonlyArray<FieldName> =>
-  item.login ? [...LOGIN_TYPED_FIELDS, "otp"] : (typedFieldNames(item) ?? [undefined]);
+  item.login
+    ? [...LOGIN_FIELDS.map((field) => field.name), "otp"]
+    : (item.fields?.map((field) => field.name) ?? [undefined]);
 
 /** A value to store, or a reference to read each time its ref is used. */
 type StoredValue = string | { readonly reference: SecretReference };
 
-/** The answer's value per field, or undefined when it does not answer exactly those fields. */
+/**
+ * The answer's value per answered field, or undefined unless it answers every required field,
+ * no unknown ones, and at least one.
+ */
 function answerValues(
   item: SecretRequestItem,
   answer: Extract<SecretRequestAnswerInput["answer"], { readonly type: "save" }>,
 ): ReadonlyArray<readonly [FieldName, StoredValue]> | undefined {
-  const names = typedFieldNames(item);
-  if (names === undefined) return "secret" in answer ? [[undefined, answer.secret]] : undefined;
+  const fields = typedFields(item);
+  if (fields === undefined) return "secret" in answer ? [[undefined, answer.secret]] : undefined;
   if (!("values" in answer)) return undefined;
   const { values } = answer;
-  if (Object.keys(values).length !== names.length) return undefined;
   const entries: Array<readonly [string, string]> = [];
-  for (const name of names) {
-    const value = Object.hasOwn(values, name) ? values[name] : undefined;
-    if (value === undefined) return undefined;
-    entries.push([name, value]);
+  for (const field of fields) {
+    const value = Object.hasOwn(values, field.name) ? values[field.name] : undefined;
+    if (value !== undefined) entries.push([field.name, value]);
+    else if (field.optional !== true) return undefined;
   }
-  return entries;
+  return entries.length > 0 && entries.length === Object.keys(values).length ? entries : undefined;
 }
 
 export class SecretRequests extends Context.Service<
@@ -462,7 +467,16 @@ const make = Effect.gen(function* () {
     return yield* Effect.gen(function* () {
       if (fields === undefined) return { file: yield* deliver(undefined) };
       const files: Record<string, string> = {};
-      for (const field of fields) files[field.name] = yield* deliver(field.name);
+      for (const field of fields) {
+        const file = yield* deliver(field.name).pipe(
+          // An optional field the user left empty was never stored.
+          Effect.catchIf(
+            (error) => field.optional === true && error.reason === "ref_unavailable",
+            () => Effect.undefined,
+          ),
+        );
+        if (file !== undefined) files[field.name] = file;
+      }
       return { files };
     }).pipe(consumeLock.withPermits(1));
   });
