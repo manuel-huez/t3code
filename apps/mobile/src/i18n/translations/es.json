@@ -14548,5 +14548,8 @@
   "1200e62a6d540c14": [["hop"], " · Sin comprobar"],
   "35191466396e93e0": ["+", ["percent"], " % ahora"],
   "eb1790e015a8b351": ["+", ["percent"], " % Se restablece en un momento"],
-  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % en ", ["duration"]],
+  "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
+  "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }
