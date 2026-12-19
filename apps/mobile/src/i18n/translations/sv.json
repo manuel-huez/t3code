@@ -14397,5 +14397,8 @@
   "1200e62a6d540c14": [["hop"], " · Inte kontrollerad"],
   "35191466396e93e0": ["+", ["percent"], " % nu"],
   "eb1790e015a8b351": ["+", ["percent"], " % Återställs strax"],
-  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % om ", ["duration"]],
+  "d512cc0c6fda5e54": "Söker efter sparade inloggningar…",
+  "e001c4742ca9efd1": ["Kunde inte lista inloggningar från ", ["providers"], "."],
+  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."]
 }

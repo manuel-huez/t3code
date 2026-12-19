@@ -2,8 +2,10 @@ import {
   secretRequestAnswerInput,
   secretRequestDisplay,
   secretRequestFailureMessage,
+  secretRequestHasFields,
   secretRequestInputs,
   secretRequestLink,
+  secretRequestLoginsView,
   secretRequestPrivacyLabel,
   secretRequestPrivacyNote,
   secretRequestReference,
@@ -22,6 +24,7 @@ import {
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
   type SecretProviderId,
+  type SecretRequestLogin,
   type ServerSettings,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
@@ -42,6 +45,7 @@ import { Button } from "../../components/ui/Button";
 import { Chip } from "../../components/ui/Chip";
 
 const LOCK_SYMBOL: AppSymbolName = { ios: "lock", android: "lock" };
+const LOGIN_SYMBOL: AppSymbolName = { ios: "key", android: "lock" };
 const PRIVATE_SYMBOL: AppSymbolName = { ios: "checkmark.shield", android: "lock" };
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
 const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
@@ -95,7 +99,7 @@ function PendingSecretRequestForm(props: {
     reportDefect: false,
   });
   const inputs = secretRequestInputs(item, m);
-  const multiple = item.fields !== undefined;
+  const multiple = secretRequestHasFields(item);
   const configAtom = serverEnvironment.configValueAtom(props.environmentId);
   const supportsReferences = useAtomValue(
     configAtom,
@@ -107,11 +111,12 @@ function PendingSecretRequestForm(props: {
   );
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
+  const configuredSources =
+    canUseReferences && supportsReferences
+      ? configuredSecretSources(secretProviders, m)
+      : NO_SOURCES;
   // A reference answers one value, so a card with fields is always typed.
-  const sources =
-    multiple || !canUseReferences || !supportsReferences
-      ? NO_SOURCES
-      : configuredSecretSources(secretProviders, m);
+  const sources = multiple ? NO_SOURCES : configuredSources;
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
@@ -187,6 +192,15 @@ function PendingSecretRequestForm(props: {
             </Text>
           ) : null}
         </View>
+      ) : null}
+      {item.login && configuredSources.length > 0 ? (
+        <SecretRequestLogins
+          environmentId={props.environmentId}
+          item={item}
+          iconColor={props.iconColor}
+          disabled={submitting}
+          onPick={(login) => void send({ type: "login", login })}
+        />
       ) : null}
       {sources.length > 0 ? (
         <View className="flex-row flex-wrap gap-2">
@@ -308,6 +322,53 @@ function PendingSecretRequestForm(props: {
           onPress={() => void send({ type: "decline" })}
         />
       </View>
+    </View>
+  );
+}
+
+/** The logins the secret providers saved for a login card's site; one tap answers. */
+function SecretRequestLogins(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: SecretRequestItem;
+  readonly iconColor: ColorValue;
+  readonly disabled: boolean;
+  readonly onPick: (login: SecretRequestLogin) => void;
+}) {
+  const m = useMessages();
+  const result = useAtomValue(
+    serverEnvironment.secretRequestLogins({
+      environmentId: props.environmentId,
+      input: { threadId: props.item.threadId, turnItemId: props.item.id },
+    }),
+  );
+  const { logins, note } = secretRequestLoginsView(props.item, result, m);
+  return (
+    <View className="gap-2">
+      {logins.map((login) => (
+        <Pressable
+          key={`${login.provider}/${login.id}`}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: props.disabled }}
+          disabled={props.disabled}
+          onPress={() => props.onPick(login)}
+          className="flex-row items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 active:opacity-70"
+        >
+          <SymbolView name={LOGIN_SYMBOL} size={15} tintColor={props.iconColor} type="monochrome" />
+          <View className="flex-1">
+            <Text className="font-t3-medium text-sm text-foreground" numberOfLines={1}>
+              {login.title}
+            </Text>
+            {login.username !== undefined ? (
+              <Text className="font-sans text-xs text-foreground-muted" numberOfLines={1}>
+                {login.username}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
+      ))}
+      {note !== null ? (
+        <Text className="font-sans text-xs text-foreground-muted">{note}</Text>
+      ) : null}
     </View>
   );
 }
