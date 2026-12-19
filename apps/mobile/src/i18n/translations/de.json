@@ -14583,5 +14583,8 @@
   "1200e62a6d540c14": [["hop"], " · Nicht geprüft"],
   "35191466396e93e0": ["+", ["percent"], " % jetzt"],
   "eb1790e015a8b351": ["+", ["percent"], " % Wird gleich zurückgesetzt"],
-  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], " % in ", ["duration"]],
+  "d512cc0c6fda5e54": "Gespeicherte Logins werden gesucht…",
+  "e001c4742ca9efd1": ["Logins konnten nicht aufgelistet werden aus ", ["providers"], "."],
+  "aef128eede7cb465": ["Keine gespeicherten Logins für ", ["host"], "."]
 }

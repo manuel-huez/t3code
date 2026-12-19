@@ -14309,5 +14309,8 @@
   "1200e62a6d540c14": [["hop"], " · Not checked"],
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
-  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]]
+  "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
+  "d512cc0c6fda5e54": "Looking for saved logins…",
+  "e001c4742ca9efd1": ["Could not list logins from ", ["providers"], "."],
+  "aef128eede7cb465": ["No saved logins for ", ["host"], "."]
 }

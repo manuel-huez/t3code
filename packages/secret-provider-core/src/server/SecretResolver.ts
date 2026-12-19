@@ -9,7 +9,24 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
-import type { SecretProviderDriver, SecretProviderDriverServices } from "./driver.ts";
+import {
+  loginMatchesSite,
+  type SecretProviderDriver,
+  type SecretProviderDriverServices,
+  type SecretProviderLogin,
+} from "./driver.ts";
+
+/** A login some configured provider saved for a site. */
+export interface SecretLogin extends Omit<SecretProviderLogin, "urls"> {
+  readonly provider: SecretReference["provider"];
+}
+
+/** References to one login's parts, readable with `read`. */
+export interface SecretLoginReferences {
+  readonly username: SecretReference;
+  readonly password: SecretReference;
+  readonly otp?: SecretReference;
+}
 
 export class SecretResolver extends Context.Service<
   SecretResolver,
@@ -25,6 +42,19 @@ export class SecretResolver extends Context.Service<
     ) => Effect.Effect<ReadonlyArray<string | undefined>>;
     /** Forgets the given references, or every reference, so the next read asks the provider again. */
     readonly invalidate: (references?: ReadonlyArray<SecretReference>) => Effect.Effect<void>;
+    /**
+     * Logins saved for `site` across providers that store them. `unreadable` names providers
+     * that could not list theirs.
+     */
+    readonly logins: (site: string) => Effect.Effect<{
+      readonly logins: ReadonlyArray<SecretLogin>;
+      readonly unreadable: ReadonlyArray<SecretReference["provider"]>;
+    }>;
+    /** `undefined` unless the login exists and is saved for `site`. */
+    readonly loginReferences: (
+      login: Pick<SecretLogin, "provider" | "id">,
+      site: string,
+    ) => Effect.Effect<SecretLoginReferences | undefined>;
     /** The name the user gave a secret provider, or its id when it has none or is gone. */
     readonly label: (provider: SecretReference["provider"]) => Effect.Effect<string>;
   }
@@ -154,6 +184,63 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
       }),
     );
 
+  const loginProviders = Effect.map(options.secretProviders, (providers) =>
+    (Object.keys(providers) as Array<SecretReference["provider"]>).flatMap((id) => {
+      const provider = providers[id];
+      const entry = provider === undefined ? undefined : driversByKind.get(provider.kind);
+      if (provider === undefined || entry?.driver.logins === undefined) return [];
+      const config = entry.decodeConfig(provider.config);
+      return Option.isNone(config)
+        ? []
+        : [{ id, driver: entry.driver, logins: entry.driver.logins, config: config.value }];
+    }),
+  );
+
+  const logins: SecretResolver["Service"]["logins"] = Effect.fn("SecretResolver.logins")(function* (
+    site,
+  ) {
+    const found: Array<SecretLogin> = [];
+    const unreadable: Array<SecretReference["provider"]> = [];
+    for (const provider of yield* loginProviders) {
+      const listed = yield* provider.logins.list(provider.config);
+      if (listed === undefined) {
+        unreadable.push(provider.id);
+        continue;
+      }
+      for (const login of listed) {
+        if (!loginMatchesSite(login.urls, site)) continue;
+        found.push({
+          provider: provider.id,
+          id: login.id,
+          title: login.title,
+          ...(login.username === undefined ? {} : { username: login.username }),
+        });
+      }
+    }
+    return { logins: found, unreadable };
+  }, Effect.provideContext(context));
+
+  const loginReferences: SecretResolver["Service"]["loginReferences"] = Effect.fn(
+    "SecretResolver.loginReferences",
+  )(function* (login, site) {
+    const provider = (yield* loginProviders).find((candidate) => candidate.id === login.provider);
+    if (provider === undefined) return undefined;
+    const references = yield* provider.logins.references(provider.config, login.id);
+    if (references === undefined || !loginMatchesSite(references.urls, site)) return undefined;
+    const { isReference } = provider.driver.definition;
+    const parts = [references.username, references.password, references.otp];
+    if (!parts.every((part) => part === undefined || isReference(part))) return undefined;
+    const reference = (path: string): SecretReference => ({
+      provider: login.provider,
+      reference: path,
+    });
+    return {
+      username: reference(references.username),
+      password: reference(references.password),
+      ...(references.otp === undefined ? {} : { otp: reference(references.otp) }),
+    };
+  }, Effect.provideContext(context));
+
   const label: SecretResolver["Service"]["label"] = (provider) =>
     options.secretProviders.pipe(
       Effect.map(
@@ -163,7 +250,7 @@ export const make = Effect.fn("SecretResolver.make")(function* (options: {
       ),
     );
 
-  return SecretResolver.of({ read, invalidate, label });
+  return SecretResolver.of({ read, invalidate, logins, loginReferences, label });
 });
 
 export const layer = (options: Parameters<typeof make>[0]) =>
