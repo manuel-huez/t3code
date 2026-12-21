@@ -6,6 +6,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { ChildProcess } from "effect/process";
 
 import { definition, type OnePasswordAccount } from "../shared/definition.ts";
@@ -77,7 +78,7 @@ const readTogether = Effect.fn("OnePasswordDriver.readTogether")(function* (
 }, Effect.scoped);
 
 const recover = <A, E extends { readonly _tag: string }, R>(
-  stage: "read" | "inject",
+  stage: "read" | "inject" | "logins",
   effect: Effect.Effect<A | undefined, E, R>,
 ) =>
   effect.pipe(
@@ -86,6 +87,114 @@ const recover = <A, E extends { readonly _tag: string }, R>(
         Effect.as(undefined),
       ),
     ),
+  );
+
+// Only the parts of `op item list` and `op item get` JSON the login card needs; values are ignored.
+const ItemUrls = Schema.optional(Schema.Array(Schema.Struct({ href: Schema.String })));
+const decodeItemList = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Array(
+      Schema.Struct({
+        id: Schema.String,
+        title: Schema.String,
+        vault: Schema.Struct({ id: Schema.String }),
+        additional_information: Schema.optional(Schema.String),
+        urls: ItemUrls,
+      }),
+    ),
+  ),
+);
+const decodeItem = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      urls: ItemUrls,
+      fields: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            id: Schema.String,
+            type: Schema.optional(Schema.String),
+            purpose: Schema.optional(Schema.String),
+          }),
+        ),
+      ),
+    }),
+  ),
+);
+
+// `<vault id>/<item id>`: ids keep a login's references valid when it is renamed.
+const LOGIN_ID = /^([A-Za-z0-9]+)\/([A-Za-z0-9]+)$/;
+
+const listLogins = Effect.fn("OnePasswordDriver.listLogins")(function* (
+  account: OnePasswordAccount,
+) {
+  const result = yield* runOnePassword([
+    "item",
+    "list",
+    `--account=${account}`,
+    "--categories=Login",
+    "--format=json",
+  ]);
+  const items = result.code === 0 ? decodeItemList(result.stdout) : Option.none();
+  if (Option.isNone(items)) {
+    yield* Effect.logWarning("Could not list 1Password logins", { exitCode: result.code });
+    return undefined;
+  }
+  return items.value.map((item) => ({
+    id: `${item.vault.id}/${item.id}`,
+    title: item.title,
+    // For a Login item, 1Password shows the username here.
+    ...(item.additional_information?.trim() ? { username: item.additional_information } : {}),
+    urls: (item.urls ?? []).map((url) => url.href),
+  }));
+});
+
+const loginReferences = Effect.fn("OnePasswordDriver.loginReferences")(function* (
+  account: OnePasswordAccount,
+  id: string,
+) {
+  const match = LOGIN_ID.exec(id);
+  if (match === null) return undefined;
+  const [, vaultId, itemId] = match;
+  // Item and vault ids make this one service-account read instead of three.
+  const result = yield* runOnePassword([
+    "item",
+    "get",
+    itemId!,
+    `--vault=${vaultId}`,
+    `--account=${account}`,
+    "--format=json",
+  ]);
+  const item = result.code === 0 ? decodeItem(result.stdout) : Option.none();
+  if (Option.isNone(item)) {
+    yield* Effect.logWarning("Could not read a 1Password login", { exitCode: result.code });
+    return undefined;
+  }
+  const fields = item.value.fields ?? [];
+  const reference = (field: { readonly id: string } | undefined, query = "") => {
+    const path = field === undefined ? undefined : `op://${vaultId}/${itemId}/${field.id}${query}`;
+    return path !== undefined && definition.isReference(path) ? path : undefined;
+  };
+  const username = reference(fields.find((field) => field.purpose === "USERNAME"));
+  const password = reference(fields.find((field) => field.purpose === "PASSWORD"));
+  if (username === undefined || password === undefined) return undefined;
+  const otp = reference(
+    fields.find((field) => field.type === "OTP"),
+    "?attribute=otp",
+  );
+  return {
+    urls: (item.value.urls ?? []).map((url) => url.href),
+    username,
+    password,
+    ...(otp === undefined ? {} : { otp }),
+  };
+});
+
+const recoverLogins = <A, E extends { readonly _tag: string }, R>(
+  effect: Effect.Effect<A | undefined, E, R>,
+) =>
+  recover("logins", effect).pipe(
+    Effect.timeoutOption(READ_TIMEOUT),
+    Effect.map(Option.getOrUndefined),
   );
 
 export const driver = defineSecretProviderDriver({
@@ -117,4 +226,8 @@ export const driver = defineSecretProviderDriver({
     });
     return values;
   }),
+  logins: {
+    list: ({ account }) => recoverLogins(listLogins(account)),
+    references: ({ account }, id) => recoverLogins(loginReferences(account, id)),
+  },
 });

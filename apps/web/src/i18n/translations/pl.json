@@ -25639,5 +25639,8 @@
   "c92bbabf1eecd3d7": "Prośby o dołączenie do T3 Connect",
   "af82430ae1f4707a": "Wyświetl powiadomienie, gdy maszyna poprosi o dołączenie. Zamknięcie powiadomienia lub odrzucenie prośby wycisza nowe powiadomienia na 24 godziny.",
   "01a419e11bbdf6df": "Dodaj maszynę",
-  "db97f5806fa2df30": "Zgłoszona nazwa"
+  "db97f5806fa2df30": "Zgłoszona nazwa",
+  "d512cc0c6fda5e54": "Szukanie zapisanych loginów…",
+  "e001c4742ca9efd1": ["Nie udało się wyświetlić loginów z ", ["providers"], "."],
+  "aef128eede7cb465": ["Brak zapisanych loginów dla ", ["host"], "."]
 }
