@@ -4117,6 +4117,10 @@ const layerWsRpc = (
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(secretRequests.answer(input)),
             ),
+          [WS_METHODS.secretsListRequestLogins]: (input) =>
+            Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
+              Effect.andThen(secretRequests.logins(input)),
+            ),
           [WS_METHODS.secretsStorePasted]: (input) =>
             Effect.annotateCurrentSpan({ "orchestration_v2.thread_id": input.threadId }).pipe(
               Effect.andThen(random.uuidV4().pipe(Effect.orDie)),
