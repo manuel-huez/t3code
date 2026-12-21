@@ -20540,6 +20540,8 @@
   "cc1a9b02fe13c9a9": "Runs on this machine. T3 Code still holds its sign-in.",
   "4fb23f60717d69d3": "Plain HTTP",
   "507dc2d8e54de112": "Plain HTTP to another machine; T3 Code won't send it a sign-in. T3 Code still holds its sign-in.",
+  "500ee9f256ddaf2f": "Untrusted certificate",
+  "75bda118b81be0be": "T3 Code couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the T3 Code server.",
   "eb18941d08cbd941": "Unreachable",
   "56f2dbd498ad43c7": "Couldn't reach it to check for a sign-in.",
   "6e26e63dc5feafca": "Uses headers",
@@ -23616,5 +23618,8 @@
   "c92bbabf1eecd3d7": "T3 Connect join requests",
   "af82430ae1f4707a": "Show a notification when a machine asks to join. Dismissing or rejecting a request silences new notifications for 24 hours.",
   "01a419e11bbdf6df": "Add machine",
-  "db97f5806fa2df30": "Reported name"
+  "db97f5806fa2df30": "Reported name",
+  "d512cc0c6fda5e54": "Looking for saved logins…",
+  "e001c4742ca9efd1": ["Could not list logins from ", ["providers"], "."],
+  "aef128eede7cb465": ["No saved logins for ", ["host"], "."]
 }

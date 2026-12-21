@@ -46,8 +46,10 @@ const LINK_CHAR = /(?:[^\s"'`<>“”‘’«»„‟‹›]|(?<=[\p{L}\p{N}])�
 const URL_PATTERN = new RegExp(String.raw`https?://${LINK_CHAR}+`, "giu");
 // The default PowerShell prompt delimits its unquoted path with `PS ` and `>`.
 const POWERSHELL_PROMPT_PATH_PATTERN = /^PS ((?:[A-Za-z]:[\\/]|\\\\|\/)[^>\r\n]*)>/u;
-// Windows PowerShell prints unquoted script locations as `At C:\My Repo\build.ps1:3 char:5`.
-const POWERSHELL_LOCATION_PATTERN = /^At ([A-Za-z]:[\\/][^:"<>|?*\r\n]+:\d+) char:(\d+)$/u;
+// PowerShell prints unquoted script locations as `At C:\My Repo\build.ps1:3 char:5`, or with a
+// POSIX path on macOS and Linux.
+const POWERSHELL_LOCATION_PATTERN =
+  /^At ((?:[A-Za-z]:[\\/]|\/(?!\/))[^:"<>|?*\r\n]+:\d+) char:(\d+)$/u;
 // Node prints unquoted locations as `at fn (path:line:col)` or `at path:line:col`. Only the
 // complete frame tells us that spaces, apostrophes and colons belong to the path. A colon before
 // a space ends a diagnostic's path and one before `//` belongs to a URL, so neither is in a path.
@@ -86,6 +88,11 @@ const SED_LOCATION = String.raw`(?<=^sed: file )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p
 const AWK_LOCATION = String.raw`(?<=^[gm]?awk: )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?::\d+(?=: )|(?=: line \d+:))`;
 // Prettier names a file as given, e.g. `[error] bad.js: SyntaxError: Unexpected token (2:11)`.
 const PRETTIER_FILE = String.raw`(?<=^\[error\] )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: SyntaxError: )`;
+// The path runs to the colon, spaces included.
+const PRETTIER_SPACED_FILE_PATTERN = new RegExp(
+  String.raw`(?<=^\[error\] )(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: SyntaxError: )`,
+  "u",
+);
 // glibc names a failed `assert`'s source as compiled, after the program, e.g. `app: main.c:12: main: Assertion `x' failed.`.
 // The path runs to the line, spaces included.
 const GLIBC_ASSERT_LOCATION = String.raw`(?<=^[^\s:]+: )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*:\d+(?=: (?:[^\x60]+: )?Assertion \x60.+' failed\.$)`;
@@ -113,10 +120,11 @@ const VALGRIND_FRAME_LOCATION_PATTERN = new RegExp(
   String.raw`^==\d+== +(?:at|by) 0x[\dA-F]+: .+ \((?! )((?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*:\d+)\)$`,
   "du",
 );
-// rustc points at a Rust source as given after an arrow, e.g. ` --> src/main.rs:2:18`.
+// rustc points at a Rust source as given after an arrow, e.g. ` --> src/main.rs:2:18`, and Ruff
+// at a Python one the same way, e.g. ` --> my dir/a.py:1:8`.
 // The path runs to the line and column that end the row, spaces included.
 const RUSTC_LOCATION_PATTERN = new RegExp(
-  String.raw`(?<=^ *--> )(?! )(?:[A-Za-z]:)?(?:${BARE_CHAR}|[ \\/])+\.rs:\d+:\d+$`,
+  String.raw`(?<=^ *--> )(?! )(?:[A-Za-z]:)?(?:${BARE_CHAR}|[ \\/])+\.(?:rs|pyi?):\d+:\d+$`,
   "u",
 );
 // Crystal names each stack frame's source after `from` and before the method, e.g.
@@ -125,6 +133,19 @@ const CRYSTAL_LOCATION_PATTERN = new RegExp(
   String.raw`(?<=^ +from )(?! )(?:${BARE_CHAR}|[ /])+\.cr:\d+:\d+(?= in ')`,
   "u",
 );
+// A Rust panic names its source as compiled: `thread 'main' (123) panicked at my crate/src/lib.rs:6:9:`,
+// or before Rust 1.73 after the message: `thread 'main' panicked at 'boom', my crate/src/main.rs:2:5`.
+// Only a path with a space is read here; any other keeps its usual link.
+const RUST_PANIC_LOCATION_PATTERN = new RegExp(
+  String.raw`^thread '[^']*'(?: \(\d+\))? panicked at (?:'.*', )?(?=\S+ )((?:[A-Za-z]:)?(?:${BARE_CHAR}|[ \\/])+\.rs:\d+:\d+):?$`,
+  "du",
+);
+// Vitest names an error frame's source relative to its root, after the function if any, e.g.
+// ` ❯ tests/my dir/a.test.ts:3:13` and ` ❯ helper tests/my dir/util.ts:2:9`.
+const VITEST_FRAME_LOCATION_PATTERN =
+  /^\s+❯ (?:[^\s/:]+ )?((?=[^\s:]*\/)(?=[^:]* )[^\s:"`<>](?:[^\s:"`<>]| (?! ))*:\d+:\d+)$/du;
+// SQLFluff heads each linted file with its path as given, e.g. `== [models/my dir/a.sql] FAIL`.
+const SQLFLUFF_FILE_PATTERN = /^== \[((?! )[^\]"`<>]+)\] (?:FAIL|PASS)$/du;
 // psql names a `-f` or `\i` script as given, e.g. `psql:setup.sql:2: ERROR:  syntax error`.
 // The path runs to the line, spaces included.
 const PSQL_LOCATION_PATTERN = new RegExp(
@@ -190,6 +211,12 @@ const C_SOURCE_LOCATION_PATTERN = new RegExp(
   String.raw`^${BARE_CHAR}+\.(?:c(?:c|pp|xx|\+\+)?|h(?:h|pp|xx)?):\d+(?=:? ?$|: )`,
   "u",
 );
+// SwiftLint names a Swift file by its absolute path, spaces included, and ends a rule's title in
+// ` Violation: `, e.g. `/w/my dir/t.swift:1:11: warning: Trailing Semicolon Violation: Lines ...`.
+const SWIFTLINT_SPACED_LOCATION_PATTERN = new RegExp(
+  String.raw`^(?=[^:]* )(?!\s)(?:${BARE_CHAR}|[ /])+\.swift:\d+:\d+(?=: (?:error|warning): [^:]* Violation: )`,
+  "u",
+);
 // Google Test, doctest and Catch2 do not quote a path with a space in a folder, e.g.
 // `my dir/a_test.cc:3: Failure` and Catch2's `my dir/t.cpp:4: FAILED:` (compact: `: failed: `).
 const C_TEST_SPACED_LOCATION_PATTERN = new RegExp(
@@ -210,6 +237,18 @@ const DOCUTILS_LOCATION_PATTERN = new RegExp(
   String.raw`^(?!-:|\s)(?:${BARE_CHAR}|[ /])+:\d+(?=: (?:\((?:DEBUG|INFO|WARNING|ERROR|SEVERE)\/[0-4]\)|D00[0-5]) )`,
   "u",
 );
+// ShellCheck heads each finding with the script as given, e.g. `In my dir/build.sh line 3:`. A spaced
+// path needs a folder and an extension; the unspaced tail stays as the inner fallback.
+const SHELLCHECK_FILE_PATTERN = new RegExp(
+  String.raw`(?<=^In )(?=[^:]*\/)(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+:$)`,
+  "u",
+);
+// Terraform names a file under a folder as given, e.g. `on my dir/main.tf line 3, in resource ...:`.
+// The path runs to the line, spaces included.
+const TERRAFORM_FILE_PATTERN = new RegExp(
+  String.raw`(?<=^[│ ]*on )(?=[^:]*\/)(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?= line \d+[,:])`,
+  "u",
+);
 // CMake names a listfile as given, e.g. `CMake Error at my dir/CMakeLists.txt:3 (project):`.
 // The path runs to the line, spaces included.
 const CMAKE_LOCATION_PATTERN = new RegExp(
@@ -222,6 +261,12 @@ const KSH_SPACED_LOCATION_PATTERN = new RegExp(
   String.raw`^(?=[^:]* )(?!\s)(?:[A-Za-z]:)?(?:${BARE_CHAR}|[\\/]|(?<!\\) )+\.\p{L}[\p{L}\p{N}]*\[\d+\](?=: )`,
   "u",
 );
+// JSHint names a file as given, e.g. `my dir/a.js: line 3, col 5, Missing semicolon.`.
+// The path runs to the line, spaces included, and needs a folder.
+const JSHINT_FILE_PATTERN = new RegExp(
+  String.raw`^(?=[^:]*\/)(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: line \d+,)`,
+  "u",
+);
 // checkbashisms names a shell script as given, e.g. `possible bashism in build.sh line 3 (...):`.
 // The path runs to the line, spaces included.
 const CHECKBASHISMS_FILE_PATTERN = new RegExp(
@@ -232,6 +277,24 @@ const CHECKBASHISMS_FILE_PATTERN = new RegExp(
 // The path runs to the line and column, spaces included.
 const UBSAN_LOCATION_PATTERN = new RegExp(
   String.raw`^(?!\s)(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*:\d+:\d+(?=: runtime error: )`,
+  "u",
+);
+// A sanitizer's summary names the source as compiled after the bug type and before the function,
+// e.g. `SUMMARY: AddressSanitizer: heap-use-after-free my dir/a.c:5 in main`.
+const SANITIZER_SUMMARY_LOCATION_PATTERN = new RegExp(
+  String.raw`(?<=^SUMMARY: (?:Address|UndefinedBehavior)Sanitizer: [\w-]+ )(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*:\d+(?::\d+)?(?= in(?: |$))`,
+  "u",
+);
+// HLint names a Haskell file as given, before the position and severity of its hint, e.g.
+// `my dir/T.hs:2:7-9: Warning: Redundant bracket`. The path runs to the line and column, spaces included.
+const HLINT_LOCATION_PATTERN = new RegExp(
+  String.raw`^(?! )(?:${BARE_CHAR}|[ /])+\.l?hs:\d+:\d+(?=(?:-\d+)?: (?:Warning|Suggestion|Error): )`,
+  "u",
+);
+// RSpec lists each failed example to rerun with its spec as given, e.g. `rspec ./spec/my dir/a_spec.rb:2 # A eq`.
+// The path runs to the line, spaces included.
+const RSPEC_RERUN_LOCATION_PATTERN = new RegExp(
+  String.raw`(?<=^rspec )(?!\s)(?:${BARE_CHAR}|[ /])+?\.rb:\d+(?= # )`,
   "u",
 );
 // SWIG names an interface file or header as given, e.g. `m2.i:2: Error: Syntax error in input(1).`
@@ -255,9 +318,15 @@ const GRAPHVIZ_FILE_PATTERN = new RegExp(
   String.raw`(?<=^Error: )(?! )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=: syntax error in line \d+)`,
   "u",
 );
+// Octave names a script after the line, e.g. `error: parse error near line 3 of file /w/a.m`.
+// The path runs to the end of the line, spaces included.
+const OCTAVE_FILE_PATTERN = new RegExp(
+  String.raw`(?<=^error: parse error near line \d+ of file )(?! )(?:[A-Za-z]:)?(?:${BARE_CHAR}|[ \\/])+\.\p{L}[\p{L}\p{M}\p{N}_-]*$`,
+  "u",
+);
 // BibTeX names a database as given, after the line, e.g. `I was expecting a `,' or a `}'---line 3 of file refs.bib`.
 const BIBTEX_FILE_PATTERN = new RegExp(
-  String.raw`(?<=--line \d+ of file )${BARE_CHAR}+\.\p{L}[\p{L}\p{M}\p{N}_-]*(?=\s*$)`,
+  String.raw`(?<=--line \d+ of file )(?! )(?:(?!--line \d)(?:${BARE_CHAR}|[ /]))+\.\p{L}[\p{L}\p{M}\p{N}_-]*$`,
   "u",
 );
 // Git names a config file it cannot parse after the line, e.g. `fatal: bad config line 2 in file .gitmodules`.
@@ -268,7 +337,7 @@ const GIT_CONFIG_FILE_PATTERN = new RegExp(
 );
 // macOS `assert`, Swift runtime errors and gdb breakpoints name the source as compiled, e.g. `..., file main.c, line 12.`.
 // The path runs to the comma, spaces included.
-const RUNTIME_ERROR_FILE = String.raw`(?<=[,:] file )(?:${BARE_CHAR}|[ /])+\.\p{L}[\p{L}\p{M}\p{N}_-]*`;
+const RUNTIME_ERROR_FILE = String.raw`(?<=[,:] file )(?:[A-Za-z]:)?(?:${BARE_CHAR}|[ \\/])+\.\p{L}[\p{L}\p{M}\p{N}_-]*`;
 const MACOS_ASSERT_LOCATION = String.raw`${RUNTIME_ERROR_FILE}(?=, line \d+\.)`;
 // Swift's ends at the line number, which a row cut off by the viewport may not show whole.
 const SWIFT_ERROR_FILE_PATTERN = new RegExp(String.raw`${RUNTIME_ERROR_FILE}(?=, line \d+$)`, "u");
@@ -314,6 +383,16 @@ const CODESPELL_SPACED_LOCATION_PATTERN = new RegExp(
   String.raw`^(?=[^:]* )(?!-:|\s)(?:${BARE_CHAR}|[ /])+:\d+(?=: [^\s:]+ ==> )`,
   "u",
 );
+// RuboCop does not quote paths with spaces either, with the severity and cop after the position, e.g.
+// `my dir/t.rb:2:3: W: [Correctable] Lint/UselessAssignment: Useless assignment to variable - x.`.
+const RUBOCOP_SPACED_LOCATION_PATTERN = new RegExp(
+  String.raw`^(?=[^:]* )(?!\s)(?:${BARE_CHAR}|[ /])+:\d+:\d+(?=: [CRIWEF]: (?:\[\w+\] )?[A-Z]\w*(?:\/\w+)+: )`,
+  "u",
+);
+// pylint does not quote them either, with its message id after the position, e.g.
+// `my dir/a.py:1:0: C0114: Missing module docstring (missing-module-docstring)`.
+const PYLINT_SPACED_LOCATION_PATTERN =
+  /^(?:[A-Za-z]:(?=[\\/]))?(?=[^:]* )(?!\s)[^:"`<>]+\.py:\d+:\d+(?=: [CRWEFI]\d{4}: )/u;
 // tsc (pretty and plain) and pyright print unquoted paths with spaces in `path:line:col - error` rows, and
 // so do the C#, F#, VB and MSVC compilers in their `(line,col)` or `(line)` form, which the .NET terminal
 // logger indents.
@@ -322,6 +401,11 @@ const TSC_SPACED_LOCATION_PATTERN =
 // webpack and Rspack leave a spaced module path unquoted: `ERROR in ./my dir/a.js 5:0-30`.
 const WEBPACK_SPACED_MODULE_PATTERN =
   /^(?:ERROR|WARNING) in ((?=\S*[\\/])(?:[A-Za-z]:)?[^\s:"`<>]+(?: +[^\s:"`<>]+)+?)(?= \d+:\d+(?:-\d+(?::\d+)?)?\s*$)/du;
+// Node heads an uncaught error with the script and line alone on the row, unquoted, e.g.
+// `/w/my dir/a.js:1`. The space must sit in a folder name, and no later word may start another path
+// or quote one.
+const NODE_ERROR_HEADER_PATTERN =
+  /^\/(?=[^: ]* [^:]*\/)(?![^:]* \/)[^:'"`<>\r\n]*\.[cm]?[jt]sx?:\d+$/u;
 // Its error summary names the file as `Found 1 error in a b.ts:3`, or `  2  a b.ts:3` in a table.
 const TSC_SUMMARY_LOCATION_PATTERN =
   /(?<=^Found 1 error in |^Found \d+ errors in the same file, starting at: |^ *\d+  )(?:[A-Za-z]:)?[^\s:"`<>]+ [^:"`<>]*\.\w+:\d+$/u;
@@ -1018,6 +1102,15 @@ function extractUnframedLinks(
   const ubsanFile = separatedLine.includes(": runtime error: ")
     ? UBSAN_LOCATION_PATTERN.exec(separatedLine)
     : null;
+  const sanitizerFile = separatedLine.startsWith("SUMMARY: ")
+    ? SANITIZER_SUMMARY_LOCATION_PATTERN.exec(separatedLine)
+    : null;
+  const hlintFile = separatedLine.includes("hs:")
+    ? HLINT_LOCATION_PATTERN.exec(separatedLine)
+    : null;
+  const rspecFile = separatedLine.startsWith("rspec ")
+    ? RSPEC_RERUN_LOCATION_PATTERN.exec(separatedLine)
+    : null;
   const m4File = separatedLine.startsWith("m4:") ? M4_LOCATION_PATTERN.exec(separatedLine) : null;
   const hadolintFile = HADOLINT_LOCATION_PATTERN.exec(separatedLine);
   const minitestFile =
@@ -1034,13 +1127,33 @@ function extractUnframedLinks(
   const perlSpacedFile = separatedLine.includes(" line ")
     ? PERL_SPACED_LOCATION_PATTERN.exec(separatedLine)
     : null;
+  const shellcheckFile =
+    continues || !separatedLine.startsWith("In ") || !separatedLine.includes(" line ")
+      ? null
+      : SHELLCHECK_FILE_PATTERN.exec(separatedLine);
+  const bibtexFile =
+    continues || !separatedLine.includes("--line ")
+      ? null
+      : BIBTEX_FILE_PATTERN.exec(separatedLine.trimEnd());
   const kshSpacedFile =
     continues || !separatedLine.includes("]: ")
       ? null
       : KSH_SPACED_LOCATION_PATTERN.exec(separatedLine);
+  const jshintFile =
+    continues || !separatedLine.includes(": line ")
+      ? null
+      : JSHINT_FILE_PATTERN.exec(separatedLine);
+  const prettierFile =
+    continues || !separatedLine.startsWith("[error] ") || !separatedLine.includes(": SyntaxError: ")
+      ? null
+      : PRETTIER_SPACED_FILE_PATTERN.exec(separatedLine);
   const checkbashismsFile = separatedLine.startsWith("possible bashism in ")
     ? CHECKBASHISMS_FILE_PATTERN.exec(separatedLine)
     : null;
+  const terraformFile =
+    continues || !separatedLine.includes(" line ")
+      ? null
+      : TERRAFORM_FILE_PATTERN.exec(separatedLine);
   // A line cut off by the viewport does not show where its message ends.
   const dashScript = continues ? null : DASH_SCRIPT_NAME_PATTERN.exec(separatedLine);
   const groovyFile = continues ? null : GROOVY_FILE_PATTERN.exec(separatedLine);
@@ -1049,6 +1162,11 @@ function extractUnframedLinks(
   const luaLocation = line.includes(".lua:")
     ? LUA_SPACED_LOCATION_PATTERN.exec(line)?.indices?.[1]
     : undefined;
+  const rustPanic = continues ? undefined : RUST_PANIC_LOCATION_PATTERN.exec(line)?.indices?.[1];
+  const vitestFrame =
+    continues || !line.includes("❯ ")
+      ? undefined
+      : VITEST_FRAME_LOCATION_PATTERN.exec(line)?.indices?.[1];
   const webpackModule = continues
     ? undefined
     : WEBPACK_SPACED_MODULE_PATTERN.exec(line)?.indices?.[1];
@@ -1062,32 +1180,50 @@ function extractUnframedLinks(
     (line.includes(": line ") ? BASH_SPACED_SCRIPT_PATTERN.exec(line) : null) ??
     (luaLocation ? { 0: line.slice(...luaLocation), index: luaLocation[0] } : null) ??
     (webpackModule ? { 0: line.slice(...webpackModule), index: webpackModule[0] } : null) ??
+    (rustPanic ? { 0: line.slice(...rustPanic), index: rustPanic[0] } : null) ??
+    (vitestFrame ? { 0: line.slice(...vitestFrame), index: vitestFrame[0] } : null) ??
+    // A header under a spaced terminal folder is already one link through that folder.
+    (continues || (folder && /\s/u.test(folder) && line.startsWith(`${folder}/`))
+      ? null
+      : NODE_ERROR_HEADER_PATTERN.exec(line)) ??
     IVERILOG_SPACED_LOCATION_PATTERN.exec(line) ??
     CODESPELL_SPACED_LOCATION_PATTERN.exec(line) ??
+    RUBOCOP_SPACED_LOCATION_PATTERN.exec(line) ??
+    (line.includes(".py:") ? PYLINT_SPACED_LOCATION_PATTERN.exec(line) : null) ??
     (flawfinderFile?.[0].includes(" ") ? flawfinderFile : null) ??
     (cpplintFile?.[0].includes(" ") ? cpplintFile : null) ??
+    (line.includes(" Violation: ") ? SWIFTLINT_SPACED_LOCATION_PATTERN.exec(line) : null) ??
     (docutilsFile?.[0].includes(" ") ? docutilsFile : null) ??
     (pydocstyleFile?.[0].includes(" ") ? pydocstyleFile : null) ??
     (roffFile?.[0].includes(" ") ? roffFile : null) ??
     (m4File?.[0].includes(" ") ? m4File : null) ??
     (swigFile?.[0].includes(" ") ? swigFile : null) ??
     (ubsanFile?.[0].includes(" ") ? ubsanFile : null) ??
+    (sanitizerFile?.[0].includes(" ") ? sanitizerFile : null) ??
+    (rspecFile?.[0].includes(" ") ? rspecFile : null) ??
+    (hlintFile?.[0].includes(" ") ? hlintFile : null) ??
     (continues ? null : C_TEST_SPACED_LOCATION_PATTERN.exec(line)) ??
     (hadolintFile?.[0].includes(" ") ? hadolintFile : null) ??
     (minitestFile?.[0].includes(" ") ? minitestFile : null) ??
     (rakuSpacedFile?.[0].includes(" ") ? rakuSpacedFile : null) ??
     (perlSpacedFile?.[0].includes(" ") ? perlSpacedFile : null) ??
+    (shellcheckFile?.[0].includes(" ") ? shellcheckFile : null) ??
+    (bibtexFile?.[0].includes(" ") ? bibtexFile : null) ??
     (kshSpacedFile?.[0].includes(" ") && !kshSpacedFile[0].includes("\\ ")
       ? kshSpacedFile
       : null) ??
+    (jshintFile?.[0].includes(" ") ? jshintFile : null) ??
+    (prettierFile?.[0].includes(" ") ? prettierFile : null) ??
     (checkbashismsFile?.[0].includes(" ") ? checkbashismsFile : null) ??
+    (terraformFile?.[0].includes(" ") ? terraformFile : null) ??
     (groovyFile?.[0].includes(" ") ? groovyFile : null) ??
     (dashScript?.[0].includes(" ") ? dashScript : null) ??
     (pdbFrame?.[0].includes(" ") ? pdbFrame : null) ??
     (goFrame?.[1] ? { 0: line.slice(...goFrame[1]), index: goFrame[1][0] } : null);
-  // Any space in a tsc, bash, Icarus Verilog, codespell, flawfinder, cpplint, Docutils, pydocstyle,
-  // roff, m4, SWIG, Google Test, doctest, hadolint, checkbashisms, Raku, Perl, groovyc, dash, pdb or webpack path
-  // or a Go frame may instead separate a build prefix or other paths, so its bare paths stay fallbacks.
+  // Any space in a tsc, bash, Icarus Verilog, codespell, RuboCop, pylint, flawfinder, cpplint, Docutils,
+  // pydocstyle, roff, m4, SWIG, Google Test, doctest, hadolint, checkbashisms, Terraform, Raku, Perl,
+  // groovyc, dash, pdb, webpack or Node path or a Go frame may instead separate a build prefix or other
+  // paths, so its bare paths stay fallbacks.
   const mayIncludeProse = (match: TerminalLinkMatch) =>
     match.start === spaced?.index || QUOTED_PROSE_PATTERN.test(match.text);
   const delimitedMatches = collectMatches(line, "path", spaced ? [spaced, ...quoted] : quoted, [
@@ -1142,6 +1278,10 @@ function extractUnframedLinks(
     continues || !separatedLine.includes("--> ")
       ? null
       : RUSTC_LOCATION_PATTERN.exec(separatedLine);
+  const sqlfluffFile =
+    continues || !separatedLine.startsWith("== [")
+      ? undefined
+      : SQLFLUFF_FILE_PATTERN.exec(separatedLine)?.indices?.[1];
   const crystalFile =
     continues || !separatedLine.includes(" from ")
       ? null
@@ -1170,10 +1310,10 @@ function extractUnframedLinks(
     continues || !separatedLine.startsWith("Error: ")
       ? null
       : GRAPHVIZ_FILE_PATTERN.exec(separatedLine);
-  const bibtexFile =
-    continues || !separatedLine.includes("--line ")
+  const octaveFile =
+    continues || !separatedLine.startsWith("error: parse error near line ")
       ? null
-      : BIBTEX_FILE_PATTERN.exec(separatedLine);
+      : OCTAVE_FILE_PATTERN.exec(separatedLine.trimEnd());
   const gitConfigFile =
     continues ||
     !(
@@ -1197,6 +1337,7 @@ function extractUnframedLinks(
       ...(valgrindFrameFile ? [valgrindFrameFile] : []),
       ...(dExceptionFile ? [dExceptionFile] : []),
       ...(rustcFile ? [rustcFile] : []),
+      ...(sqlfluffFile ? [{ 0: line.slice(...sqlfluffFile), index: sqlfluffFile[0] }] : []),
       ...(crystalFile ? [crystalFile] : []),
       ...(psqlFile ? [psqlFile] : []),
       ...(xmllintFile ? [xmllintFile] : []),
@@ -1206,6 +1347,7 @@ function extractUnframedLinks(
       ...(codespellFile ? [codespellFile] : []),
       ...(roffFile && roffFile !== spaced ? [roffFile] : []),
       ...(m4File && m4File !== spaced ? [m4File] : []),
+      ...(terraformFile && terraformFile !== spaced ? [terraformFile] : []),
       ...(cmakeFile ? [cmakeFile] : []),
       ...(chktexFile ? [chktexFile] : []),
       ...(cpplintFile && cpplintFile !== spaced ? [cpplintFile] : []),
@@ -1217,7 +1359,8 @@ function extractUnframedLinks(
       ...(iverilogFile ? [iverilogFile] : []),
       ...(graphvizFile ? [graphvizFile] : []),
       ...(swigFile && swigFile !== spaced ? [swigFile] : []),
-      ...(bibtexFile ? [bibtexFile] : []),
+      ...(octaveFile ? [octaveFile] : []),
+      ...(bibtexFile && !bibtexFile[0].includes(" ") ? [bibtexFile] : []),
       ...(groovyFile && groovyFile !== spaced ? [groovyFile] : []),
       ...(gitConfigFile ? [gitConfigFile] : []),
       ...folderPaths,
