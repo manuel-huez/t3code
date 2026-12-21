@@ -13068,6 +13068,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             ...(command.placeholder === undefined ? {} : { placeholder: command.placeholder }),
             ...(command.delivery === undefined ? {} : { delivery: command.delivery }),
             ...(command.fields === undefined ? {} : { fields: command.fields }),
+            ...(command.login === undefined ? {} : { login: command.login }),
             secretStatus: command.secretStatus,
           };
       if (
@@ -13957,7 +13958,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           text: replies.join("\n\n"),
           attachments: Object.values(command.attachmentsByQuestionId ?? {}).flat(),
           createdBy: "user" as const,
-          creationSource: "server" as const,
+          // A person's answer keeps their client so it counts like a typed reply.
+          creationSource:
+            command.createdBy === "user" ? (command.creationSource ?? "server") : "server",
           ...(answerModel === undefined ? {} : { modelSelection: answerModel }),
           dispatchMode,
         };

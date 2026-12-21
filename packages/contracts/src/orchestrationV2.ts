@@ -1248,7 +1248,7 @@ export const OrchestrationV2CheckpointScope = Schema.Struct({
   kind: Schema.Literals(["root_run", "subagent", "tool", "provider_thread", "manual"]),
   ordinalWithinParent: NonNegativeInt,
   advancesAppRunCount: Schema.Boolean,
-  cwd: TrimmedNonEmptyString,
+  cwd: NonBlankString,
   /** Repository scopes: the folder's display name. */
   label: Schema.optionalKey(TrimmedNonEmptyString),
   /**
@@ -1256,7 +1256,7 @@ export const OrchestrationV2CheckpointScope = Schema.Struct({
    * scope, holding the tracked path (it stays the same when `cwd` moves). Such a scope uses kind
    * `manual`, because clients already released reject a kind they do not know.
    */
-  repositoryPath: Schema.optionalKey(TrimmedNonEmptyString),
+  repositoryPath: Schema.optionalKey(NonBlankString),
   createdAt: Schema.DateTimeUtc,
 });
 export type OrchestrationV2CheckpointScope = typeof OrchestrationV2CheckpointScope.Type;
@@ -2109,6 +2109,8 @@ const OrchestrationV2SecretRequestFields = {
   placeholder: Schema.optional(Schema.String),
   delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
   fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
+  /** A website login for `url`: a username, a password and maybe a one-time code. */
+  login: Schema.optional(Schema.Literal(true)),
   secretStatus: OrchestrationV2SecretRequestStatus,
 } as const;
 
@@ -4375,6 +4377,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     placeholder: Schema.optional(Schema.String),
     delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
     fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
+    login: Schema.optional(Schema.Literal(true)),
     secretStatus: OrchestrationV2SecretRequestStatus,
   }),
   /** Internal so no client can mark a report sent without it being stored and sent. */

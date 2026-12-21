@@ -401,6 +401,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
           label: (provider) => Effect.succeed(provider),
           read: () => Effect.succeed([rotate && failCreate ? "new-key" : "old-key"]),
           invalidate: () => Effect.void,
+          logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+          loginReferences: () => Effect.undefined,
         }),
       );
       yield* mutator.reconcile({ [instanceId]: entry });
@@ -987,6 +989,8 @@ describe("ProviderInstanceRegistry secret environment", () => {
     };
     const gate = Deferred.makeUnsafe<void>();
     const resolver = Layer.succeed(SecretResolver.SecretResolver, {
+      logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+      loginReferences: () => Effect.undefined,
       label: (provider) => Effect.succeed(provider),
       read: (references) =>
         Deferred.await(gate).pipe(

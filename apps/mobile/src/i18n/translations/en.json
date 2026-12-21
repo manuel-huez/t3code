@@ -7133,6 +7133,8 @@
   "cc1a9b02fe13c9a9": "Runs on this machine. T3 Code still holds its sign-in.",
   "4fb23f60717d69d3": "Plain HTTP",
   "507dc2d8e54de112": "Plain HTTP to another machine; T3 Code won't send it a sign-in. T3 Code still holds its sign-in.",
+  "500ee9f256ddaf2f": "Untrusted certificate",
+  "75bda118b81be0be": "T3 Code couldn't verify the MCP server's TLS certificate when checking for sign-in. If you use a private CA, set NODE_EXTRA_CA_CERTS to its PEM file and restart the T3 Code server.",
   "eb18941d08cbd941": "Unreachable",
   "56f2dbd498ad43c7": "Couldn't reach it to check for a sign-in.",
   "6e26e63dc5feafca": "Uses headers",
@@ -14498,5 +14500,8 @@
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "d512cc0c6fda5e54": "Looking for saved logins…",
+  "e001c4742ca9efd1": ["Could not list logins from ", ["providers"], "."],
+  "aef128eede7cb465": ["No saved logins for ", ["host"], "."]
 }

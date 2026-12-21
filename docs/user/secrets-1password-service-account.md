@@ -20,6 +20,7 @@ env -i PATH="$PATH" HOME="$(mktemp -d)" OP_SERVICE_ACCOUNT_TOKEN="$OP_SERVICE_AC
 
 ## Notes
 
-- **Agent scope**: Agents inherit the server's environment and can read any vault accessible to the service account—grant only vaults you're comfortable exposing to agents.
+- **Agent scope**: Agents inherit the server's environment and can read any vault accessible to the service account—grant only vaults you're comfortable exposing to agents. For [website logins](./secrets.md#website-logins), use a dedicated vault with only the logins agents may use.
+- **More than one vault**: `op` needs a vault for item commands when the service account can read more than one, so website login cards work only with a service account that reads one vault.
 - **Reference names**: Use item IDs if an item title contains characters outside letters, digits, spaces, `.`, `_`, and `-`.
 - T3 Code times out secret reads after 45 seconds.

@@ -2994,6 +2994,19 @@ const make = Effect.gen(function* () {
           '`fields` values are saved as files. Leave out `value` and `delivery: "secretRef"`.',
         );
       }
+      const login = input.login === true;
+      if (
+        login &&
+        (input.url === undefined ||
+          input.fields !== undefined ||
+          input.value !== undefined ||
+          input.delivery === "file")
+      ) {
+        return yield* failure(
+          "invalid_request",
+          "A `login` request needs `url`, the sign-in page. Leave out `fields`, `value` and `delivery`.",
+        );
+      }
       const delivery = input.fields === undefined ? input.delivery : "file";
       // A secret the user already pasted needs no card: it goes straight to a file.
       if (input.value !== undefined) {
@@ -3039,7 +3052,11 @@ const make = Effect.gen(function* () {
             ...(input.url === undefined ? {} : { url: input.url }),
             ...(input.placeholder === undefined ? {} : { placeholder: input.placeholder }),
             ...(delivery === "file" ? { delivery: "file" as const } : {}),
-            ...(input.fields === undefined ? {} : { fields: input.fields }),
+            ...(login
+              ? { login: true as const, fields: SecretRequests.LOGIN_FIELDS }
+              : input.fields === undefined
+                ? {}
+                : { fields: input.fields }),
             secretStatus,
           })
           .pipe(
@@ -3151,6 +3168,27 @@ const make = Effect.gen(function* () {
           .saveToFile({ threadId, turnItemId })
           .pipe(Effect.mapError((error) => failure("orchestration_error", error.message)));
         return { status, ...saved };
+      }
+      if (login) {
+        const savedRef = (field: string) =>
+          secretRequests.savedRef({ threadId, turnItemId, field });
+        const username = yield* savedRef("username");
+        const password = yield* savedRef("password");
+        const otp = yield* savedRef("otp");
+        if (Option.isNone(username) || Option.isNone(password)) {
+          return yield* failure(
+            "orchestration_error",
+            "The user saved the login, but it could not be read. Ask again with a new clientRequestId.",
+          );
+        }
+        return {
+          status,
+          secretRefs: {
+            username: username.value,
+            password: password.value,
+            ...(Option.isSome(otp) ? { otp: otp.value } : {}),
+          },
+        };
       }
       const secretRef = yield* secretRequests.savedRef({ threadId: threadId, turnItemId });
       if (Option.isNone(secretRef)) {
@@ -4313,6 +4351,22 @@ const make = Effect.gen(function* () {
                   ),
           ),
         );
+      // The key alone names the send, so a replay under it would drop a different message unseen.
+      // Compare with what the first send stored, not the message a user may since have edited;
+      // with its events pruned, the replay stands.
+      const sent = result.dispatch.storedEvents.find(
+        ({ event }) => event.type === "message.updated" && event.payload.id === messageId,
+      )?.event;
+      if (
+        result.dispatch.replayed === true &&
+        sent?.type === "message.updated" &&
+        sent.payload.text !== input.message
+      ) {
+        return yield* failure(
+          "invalid_request",
+          `clientRequestId ${input.clientRequestId} was already used for a different message, so this message was not sent. Use a new clientRequestId.`,
+        );
+      }
       return {
         threadId: input.threadId,
         link: threadLinkFor(scope, input.threadId, target.thread.title),
