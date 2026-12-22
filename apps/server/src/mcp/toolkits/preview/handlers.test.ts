@@ -23,10 +23,21 @@ import * as ServerConfig from "../../../config.ts";
 import * as SecretRequests from "../../../secrets/SecretRequests.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import * as McpToolkitSupport from "../../../../testkit/McpToolkitSupport.ts";
 import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
 import * as PreviewAutomationBroker from "../../PreviewAutomationBroker.ts";
 import { claimPreviewRecording, layerStandard } from "./handlers.ts";
 import { PreviewStandardToolkit } from "./tools.ts";
+
+// The real secret requests, so tests replace only what they check.
+const layerSecretRequests = Layer.effect(
+  SecretRequests.SecretRequests,
+  Effect.service(SecretRequests.SecretRequests),
+).pipe(
+  Layer.provide(
+    McpToolkitSupport.makeMcpTestBaseLayer({ prefix: "t3-mcp-preview-", name: "mcp-preview" }),
+  ),
+);
 
 const threadScope = {
   environmentId: EnvironmentId.make("environment-1"),
@@ -96,12 +107,13 @@ it.effect("preview_act types a secretRef's value, which never comes back to the 
         liveThreadsLayer,
         Layer.effect(
           SecretRequests.SecretRequests,
-          Effect.sync(() => {
+          Effect.map(SecretRequests.SecretRequests, (real) => {
             const secrets = new Map([
               ["secret-ref:password", "hunter2"],
               ["secret-ref:fails", "fails"],
             ]);
             return SecretRequests.SecretRequests.of({
+              ...real,
               consume: ({ ref, projectId }) => {
                 const value = secrets.get(ref);
                 secrets.delete(ref);
@@ -109,13 +121,9 @@ it.effect("preview_act types a secretRef's value, which never comes back to the 
                   ? Effect.fail(new SecretRequestError({ reason: "ref_unavailable" }))
                   : Effect.succeed(value);
               },
-              answer: () => Effect.die("unused"),
-              savedRef: () => Effect.die("unused"),
-              saveToFile: () => Effect.die("unused"),
-              savePasted: () => Effect.die("unused"),
             });
           }),
-        ),
+        ).pipe(Layer.provide(layerSecretRequests)),
       ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
     ),
   ),
@@ -124,20 +132,9 @@ it.effect("preview_act types a secretRef's value, which never comes back to the 
 const withPreviewScope = flow(
   Effect.provideService(McpInvocationContext.McpInvocationContext, threadScope),
   Effect.provide(
-    Layer.mergeAll(
-      PreviewAutomationBroker.layer,
-      liveThreadsLayer,
-      Layer.succeed(
-        SecretRequests.SecretRequests,
-        SecretRequests.SecretRequests.of({
-          consume: () => Effect.die("unused"),
-          answer: () => Effect.die("unused"),
-          savedRef: () => Effect.die("unused"),
-          saveToFile: () => Effect.die("unused"),
-          savePasted: () => Effect.die("unused"),
-        }),
-      ),
-    ).pipe(Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+    Layer.mergeAll(PreviewAutomationBroker.layer, liveThreadsLayer, layerSecretRequests).pipe(
+      Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+    ),
   ),
 );
 
