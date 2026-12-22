@@ -628,6 +628,7 @@ export const layerWithOptions = (
             const settings = yield* serverSettings.value.getSettings;
             settingsRead = settings;
             const thread = yield* projectionStore.getThread(threadId);
+            const subagent = thread.lineage.relationshipToParent === "subagent";
             const mcp = {
               mcpProject: mcpProjectFor(settings, thread),
               mcpGatewayEnabled: settings.mcpGatewayEnabled,
@@ -637,10 +638,13 @@ export const layerWithOptions = (
             const browserOverridden = entries.some(
               (entry) => entry.enableAgentBrowserAccess !== undefined,
             );
+            const mainThreadsOnlyOverridden = entries.some(
+              (entry) => entry.agentBrowserAccessMainThreadsOnly !== undefined,
+            );
             const deviceOverridden = entries.some(
               (entry) => entry.enableAgentDeviceAccess !== undefined,
             );
-            if (browserOverridden || deviceOverridden) {
+            if (browserOverridden || mainThreadsOnlyOverridden || deviceOverridden) {
               const project = Option.isSome(projectService)
                 ? yield* projectService.value.getById(thread.projectId)
                 : Option.none();
@@ -648,7 +652,13 @@ export const layerWithOptions = (
                 return {
                   // Tool settings are keyed by id, so they apply without the project.
                   ...mcp,
-                  browser: browserOverridden ? false : settings.enableAgentBrowserAccess,
+                  browser:
+                    !browserOverridden &&
+                    settings.enableAgentBrowserAccess &&
+                    !(
+                      subagent &&
+                      (mainThreadsOnlyOverridden || settings.agentBrowserAccessMainThreadsOnly)
+                    ),
                   device:
                     settings.enableDeviceSupport &&
                     !deviceOverridden &&
@@ -658,7 +668,9 @@ export const layerWithOptions = (
             const effective = resolveProjectSettings(settings, thread.projectId).settings;
             return {
               ...mcp,
-              browser: effective.enableAgentBrowserAccess,
+              browser:
+                effective.enableAgentBrowserAccess &&
+                !(subagent && effective.agentBrowserAccessMainThreadsOnly),
               device: settings.enableDeviceSupport && effective.enableAgentDeviceAccess,
             };
           }).pipe(
