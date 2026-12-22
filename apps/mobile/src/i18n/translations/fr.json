@@ -14811,5 +14811,8 @@
   "35191466396e93e0": ["+", ["percent"], " % maintenant"],
   "eb1790e015a8b351": ["+", ["percent"], " % Réinitialisation imminente"],
   "8e371011c030c973": ["+", ["percent"], " % dans ", ["duration"]],
-  "69b9a667f6add019": ["Référence dans ", ["source"]]
+  "69b9a667f6add019": ["Référence dans ", ["source"]],
+  "d512cc0c6fda5e54": "Recherche des identifiants enregistrés…",
+  "e001c4742ca9efd1": ["Impossible de lister les identifiants de ", ["providers"], "."],
+  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."]
 }
