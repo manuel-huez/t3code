@@ -44,6 +44,8 @@ const encodeConfigEvent = Schema.encodeSync(ServerConfigStreamEvent);
 const layerEmptySecretResolver = Layer.succeed(
   SecretResolver.SecretResolver,
   SecretResolver.SecretResolver.of({
+    logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+    loginReferences: () => Effect.undefined,
     label: (provider) => Effect.succeed(provider),
     read: (references) => Effect.succeed(references.map(() => undefined)),
     invalidate: () => Effect.void,
@@ -366,6 +368,8 @@ it.effect("reads a management key from its secret provider", () => {
         Layer.succeed(
           SecretResolver.SecretResolver,
           SecretResolver.SecretResolver.of({
+            logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+            loginReferences: () => Effect.undefined,
             label: (provider) => Effect.succeed(provider),
             read: (references) =>
               Effect.succeed(
@@ -868,6 +872,8 @@ it.effect(
             Layer.succeed(
               SecretResolver.SecretResolver,
               SecretResolver.SecretResolver.of({
+                logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+                loginReferences: () => Effect.undefined,
                 label: (provider) => Effect.succeed(provider),
                 read: (references) =>
                   Effect.succeed(

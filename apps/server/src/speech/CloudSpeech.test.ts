@@ -44,6 +44,8 @@ it.effect.each(["openai", "xai", "elevenlabs"] as const)(
               Layer.succeed(
                 SecretResolver.SecretResolver,
                 SecretResolver.SecretResolver.of({
+                  logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+                  loginReferences: () => Effect.undefined,
                   read,
                   label: () => Effect.succeed("Work"),
                   invalidate: () =>
@@ -190,6 +192,8 @@ it.effect.each([
               Layer.succeed(
                 SecretResolver.SecretResolver,
                 SecretResolver.SecretResolver.of({
+                  logins: () => Effect.succeed({ logins: [], unreadable: [] }),
+                  loginReferences: () => Effect.undefined,
                   read: () => Effect.sync(() => [secret]),
                   label: () => Effect.succeed("Work"),
                   invalidate: () => Effect.void,

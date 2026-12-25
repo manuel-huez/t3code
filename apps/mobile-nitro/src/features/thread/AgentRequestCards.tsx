@@ -13,8 +13,10 @@ import {
   secretRequestAnswerInput,
   secretRequestDisplay,
   secretRequestFailureMessage,
+  secretRequestHasFields,
   secretRequestInputs,
   secretRequestLink,
+  secretRequestLoginsView,
   secretRequestPrivacyLabel,
   secretRequestPrivacyNote,
   secretRequestReference,
@@ -41,6 +43,7 @@ import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { SecretProviderId } from "@t3tools/contracts/secretReference";
+import type { SecretRequestLogin } from "@t3tools/contracts/secretRequest";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
@@ -198,7 +201,7 @@ function PendingSecretRequest(props: {
   const m = useMessages();
   const { item } = props;
   const inputs = secretRequestInputs(item, m);
-  const multiple = item.fields !== undefined;
+  const multiple = secretRequestHasFields(item);
   const configAtom = serverEnvironment.configValueAtom(props.environmentId);
   const supportsReferences = useAtomValue(
     configAtom,
@@ -211,11 +214,12 @@ function PendingSecretRequest(props: {
   );
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(props.environmentId, AuthProvidersManageScope);
+  const configuredSources =
+    canUseReferences && supportsReferences
+      ? configuredSecretSources(secretProviders, m)
+      : NO_SOURCES;
   // A reference answers one value, so a card with fields is always typed.
-  const sources =
-    multiple || !canUseReferences || !supportsReferences
-      ? NO_SOURCES
-      : configuredSecretSources(secretProviders, m);
+  const sources = multiple ? NO_SOURCES : configuredSources;
   const [sourceId, setSourceId] = useState<SecretProviderId | null>(null);
   const source = sources.find((candidate) => candidate.id === sourceId) ?? null;
   const [reference, setReference] = useState("");
@@ -334,6 +338,14 @@ function PendingSecretRequest(props: {
           ) : null}
         </View>
       ) : null}
+      {item.login && configuredSources.length > 0 ? (
+        <SecretRequestLogins
+          environmentId={props.environmentId}
+          item={item}
+          disabled={submitting}
+          onPick={(login) => void guarded(() => send({ type: "login", login }))}
+        />
+      ) : null}
       {sources.length > 0 ? (
         <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Chip
@@ -413,6 +425,69 @@ function PendingSecretRequest(props: {
         />
       </View>
     </Card>
+  );
+}
+
+/** The logins the secret providers saved for a login card's site; one tap answers. */
+function SecretRequestLogins(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: SecretRequestItem;
+  readonly disabled: boolean;
+  readonly onPick: (login: SecretRequestLogin) => void;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const result = useAtomValue(
+    serverEnvironment.secretRequestLogins({
+      environmentId: props.environmentId,
+      input: { threadId: props.item.threadId, turnItemId: props.item.id },
+    }),
+  );
+  const { logins, note } = secretRequestLoginsView(props.item, result, m);
+  return (
+    <View layout={{ gap: 8 }}>
+      {logins.map((login) => (
+        <Pressable
+          key={`${login.provider}/${login.id}`}
+          onPress={() => {
+            if (!props.disabled) props.onPick(login);
+          }}
+          layout={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingLeft: 12,
+            paddingRight: 12,
+            paddingTop: 10,
+            paddingBottom: 10,
+            borderWidth: 1,
+          }}
+          style={{
+            background: theme.inputBackground,
+            borderColor: theme.border,
+            cornerRadius: 14,
+            opacity: props.disabled ? 0.5 : 1,
+          }}
+        >
+          <Icon name="lock" size={14} color={theme.iconSubtle} />
+          <View layout={{ flex: 1, gap: 2 }}>
+            <Text fontSize={14} fontWeight="medium" color={theme.foreground}>
+              {login.title}
+            </Text>
+            {login.username !== undefined ? (
+              <Text fontSize={12} color={theme.muted}>
+                {login.username}
+              </Text>
+            ) : null}
+          </View>
+        </Pressable>
+      ))}
+      {note !== null ? (
+        <Text fontSize={12} color={theme.muted}>
+          {note}
+        </Text>
+      ) : null}
+    </View>
   );
 }
 
