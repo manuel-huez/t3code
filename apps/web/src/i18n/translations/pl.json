@@ -13792,5 +13792,8 @@
   "bb1270b2126e33f3": ["W środowiskach: ", ["count"]],
   "7411bdeb7cecff5d": ["Wylogować wszystkich pozostałych klientów na ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Wylogować wszystkich pozostałych klientów w środowiskach (", ["count"], ")?"],
-  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."]
+  "5effc6199cade99e": ["Połączenia z innych komputerów przestaną działać: ", ["machines"], "."],
+  "d512cc0c6fda5e54": "Szukanie zapisanych loginów…",
+  "e001c4742ca9efd1": ["Nie udało się wyświetlić loginów z ", ["providers"], "."],
+  "aef128eede7cb465": ["Brak zapisanych loginów dla ", ["host"], "."]
 }
