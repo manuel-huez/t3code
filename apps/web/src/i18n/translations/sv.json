@@ -12879,5 +12879,8 @@
   "bb1270b2126e33f3": ["På ", ["count"], " miljöer"],
   "7411bdeb7cecff5d": ["Logga ut alla andra klienter på ", ["environment"], "?"],
   "a3ba97233cdeb61c": ["Logga ut alla andra klienter på ", ["count"], " miljöer?"],
-  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."]
+  "5effc6199cade99e": ["Länkar från andra datorer slutar fungera: ", ["machines"], "."],
+  "d512cc0c6fda5e54": "Söker efter sparade inloggningar…",
+  "e001c4742ca9efd1": ["Kunde inte lista inloggningar från ", ["providers"], "."],
+  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."]
 }
