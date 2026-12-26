@@ -4,6 +4,8 @@ import { SecretReference, type SecretProviderId } from "@t3tools/contracts/secre
 import {
   secretRequestPageUrl,
   type SecretRequestAnswerInput,
+  type SecretRequestLogin,
+  type SecretRequestLoginsResult,
 } from "@t3tools/contracts/secretRequest";
 import type { ServerConfig } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
@@ -12,6 +14,7 @@ import {
   type SettingsSecretValue,
 } from "@t3tools/contracts/settingsSecretValue";
 import { builtInSecretProviderDefinitions } from "@t3tools/secret-provider-definitions/registry";
+import * as Cause from "effect/Cause";
 import {
   formatComposerContextHref,
   markdownLinkExclusionRanges,
@@ -19,6 +22,7 @@ import {
 } from "@t3tools/shared/composerContextReferences";
 import { textDirection, type TextDirection } from "@t3tools/shared/textDirection";
 import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Schema from "effect/Schema";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
@@ -66,9 +70,27 @@ export interface SecretRequestInput {
 }
 
 export function secretRequestInputs(
-  item: Pick<SecretRequestItem, "label" | "placeholder" | "fields">,
+  item: Pick<SecretRequestItem, "label" | "placeholder" | "fields" | "login">,
   resolve: M = mSource,
 ): ReadonlyArray<SecretRequestInput> {
+  if (item.login) {
+    return [
+      {
+        key: "username",
+        label: resolve(msg("Username")),
+        placeholder: "",
+        secret: false,
+        optional: false,
+      },
+      {
+        key: "password",
+        label: resolve(msg("Password")),
+        placeholder: "",
+        secret: true,
+        optional: false,
+      },
+    ];
+  }
   if (item.fields === undefined) {
     return [
       {
@@ -416,25 +438,35 @@ export const secretForUrlOrSaved = (
 export const secretRequestValue = (values: Readonly<Record<string, string>>, key: string) =>
   Object.hasOwn(values, key) ? (values[key] ?? "") : "";
 
+/** Whether the card has more than one input, each with its own label. */
+export const secretRequestHasFields = (item: Pick<SecretRequestItem, "fields" | "login">) =>
+  item.fields !== undefined || item.login === true;
+
 export type SecretRequestReply =
   /** Keyed by `SecretRequestInput.key`. */
   | { readonly type: "save"; readonly values: Readonly<Record<string, string>> }
+  /** Login cards only: a login the server listed for the card's site. */
+  | { readonly type: "login"; readonly login: SecretRequestLogin }
   /** Single-value cards only: the server reads it through `source`. */
   | { readonly type: "reference"; readonly source: SecretRequestSource; readonly reference: string }
   | { readonly type: "decline" };
 
 /** Null until every required input (and at least one) has a value, or while a reference is not `source`'s syntax. */
 export function secretRequestAnswerInput(
-  item: Pick<SecretRequestItem, "id" | "threadId" | "label" | "placeholder" | "fields">,
+  item: Pick<SecretRequestItem, "id" | "threadId" | "label" | "placeholder" | "fields" | "login">,
   answer: SecretRequestReply,
 ): SecretRequestAnswerInput | null {
   const base = { threadId: item.threadId, turnItemId: item.id };
   if (answer.type === "decline") return { ...base, answer: { type: "decline" } };
+  if (answer.type === "login") {
+    if (!item.login) return null;
+    const { provider, id } = answer.login;
+    return { ...base, answer: { type: "login", login: { provider, id } } };
+  }
   if (answer.type === "reference") {
-    const reference =
-      item.fields === undefined
-        ? secretRequestReference(answer.source, answer.reference)
-        : undefined;
+    const reference = !secretRequestHasFields(item)
+      ? secretRequestReference(answer.source, answer.reference)
+      : undefined;
     return reference === undefined ? null : { ...base, answer: { type: "reference", reference } };
   }
   const entries: Array<readonly [string, string]> = [];
@@ -444,7 +476,7 @@ export function secretRequestAnswerInput(
     else if (!input.optional) return null;
   }
   if (entries.length === 0) return null;
-  if (item.fields === undefined) {
+  if (!secretRequestHasFields(item)) {
     return { ...base, answer: { type: "save", secret: entries[0]?.[1] ?? "" } };
   }
 
@@ -471,6 +503,34 @@ export function secretRequestFailureMessage(failure: unknown, resolve: M = mSour
     return errorDisplayMessage(failure, resolve) ?? failure.message;
   }
   return resolve(msg("Could not answer the request. Try again."));
+}
+
+const NO_LOGINS: ReadonlyArray<SecretRequestLogin> = [];
+
+/** A login card's saved logins, and a line to show while there are none to pick. */
+export function secretRequestLoginsView(
+  item: Pick<SecretRequestItem, "url" | "reason">,
+  result: AsyncResult.AsyncResult<SecretRequestLoginsResult, unknown>,
+  resolve: M = mSource,
+): { readonly logins: ReadonlyArray<SecretRequestLogin>; readonly note: string | null } {
+  if (result._tag === "Failure" && !result.waiting) {
+    return {
+      logins: NO_LOGINS,
+      note: secretRequestFailureMessage(Cause.squash(result.cause), resolve),
+    };
+  }
+  const found = AsyncResult.getOrElse(result, () => null);
+  if (found === null) return { logins: NO_LOGINS, note: resolve(msg("Looking for saved logins…")) };
+  const host = secretRequestLink(item)?.host ?? item.url ?? "";
+  return {
+    logins: found.logins,
+    note:
+      found.unreadable.length > 0
+        ? resolve(msg`Could not list logins from ${{ providers: found.unreadable.join(", ") }}.`)
+        : found.logins.length === 0
+          ? resolve(msg`No saved logins for ${{ host }}.`)
+          : null,
+  };
 }
 
 interface PastedKeyShape {

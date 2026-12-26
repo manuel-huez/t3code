@@ -43,6 +43,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { descriptorOf } from "../peer/PeerLinks.testkit.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
+import * as SecretRequests from "../secrets/SecretRequests.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
 import { idleThreadProjection, liveThreadShell } from "./McpToolAccess.testkit.ts";
 import * as OrchestratorMcpService from "./OrchestratorMcpService.ts";
@@ -1313,26 +1314,23 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
   );
 
   it.effect(
-    "requestSecret writes pasted values to real files and enforces fields card delivery policy",
+    "requestSecret writes pasted values to real files and enforces fields and login card delivery policy",
     () =>
       Effect.gen(function* () {
         const dispatched: Array<OrchestrationV2ServerCommand> = [];
         const shell = makeShell({ threadId: parentThreadId, title: "Parent" });
         const projection = () => {
-          const card = dispatched.find((command) => command.type === "secret_request.record");
+          const cards = dispatched.filter((command) => command.type === "secret_request.record");
           return makeProjection(shell, {
             runs: [makeRun({ id: activeRunId, ordinal: 1, status: "running", rootNodeId: taskId })],
-            turnItems:
-              card === undefined
-                ? []
-                : [
-                    makeSecretRequestItem({
-                      id: card.turnItemId,
-                      threadId: parentThreadId,
-                      runId: activeRunId,
-                      secretStatus: "declined",
-                    }),
-                  ],
+            turnItems: cards.map((card) =>
+              makeSecretRequestItem({
+                id: card.turnItemId,
+                threadId: parentThreadId,
+                runId: activeRunId,
+                secretStatus: "declined",
+              }),
+            ),
           });
         };
         const layer = layerService({
@@ -1403,6 +1401,21 @@ it.layer(layerBase)("OrchestratorMcpService activity", (it) => {
             secretStatus: "pending",
             delivery: "file",
             fields,
+          });
+
+          const login = { label: "GitHub", reason: "Signs in.", login: true };
+          const noSite = yield* service.requestSecret(makeScope(), login).pipe(Effect.flip);
+          expect(noSite.code).toBe("invalid_request");
+          yield* service.requestSecret(makeScope(), {
+            ...login,
+            url: "https://github.com/login",
+            clientRequestId: "login",
+          });
+          expect(dispatched.at(-1)).toMatchObject({
+            type: "secret_request.record",
+            secretStatus: "pending",
+            login: true,
+            fields: SecretRequests.LOGIN_FIELDS,
           });
         }).pipe(Effect.provide(layer));
       }),
