@@ -8015,5 +8015,8 @@
   "9ccddfede1724878": "whitespace",
   "e3b04ad131fd5924": "collapse files",
   "427c3fd406560dff": "colorblind",
-  "3e97b85dbe7cd3ff": "review"
+  "3e97b85dbe7cd3ff": "review",
+  "d512cc0c6fda5e54": "Looking for saved logins…",
+  "e001c4742ca9efd1": ["Could not list logins from ", ["providers"], "."],
+  "aef128eede7cb465": ["No saved logins for ", ["host"], "."]
 }

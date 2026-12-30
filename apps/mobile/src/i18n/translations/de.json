@@ -8667,5 +8667,8 @@
   "9ccddfede1724878": "Leerzeichen",
   "e3b04ad131fd5924": "Dateien einklappen",
   "427c3fd406560dff": "farbenblind",
-  "3e97b85dbe7cd3ff": "Review"
+  "3e97b85dbe7cd3ff": "Review",
+  "d512cc0c6fda5e54": "Gespeicherte Logins werden gesucht…",
+  "e001c4742ca9efd1": ["Logins konnten nicht aufgelistet werden aus ", ["providers"], "."],
+  "aef128eede7cb465": ["Keine gespeicherten Logins für ", ["host"], "."]
 }

@@ -8507,5 +8507,8 @@
   "9ccddfede1724878": "espacios en blanco",
   "e3b04ad131fd5924": "contraer archivos",
   "427c3fd406560dff": "daltonismo",
-  "3e97b85dbe7cd3ff": "revisión"
+  "3e97b85dbe7cd3ff": "revisión",
+  "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
+  "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }

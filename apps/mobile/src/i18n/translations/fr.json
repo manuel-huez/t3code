@@ -8527,5 +8527,8 @@
   "9ccddfede1724878": "espaces",
   "e3b04ad131fd5924": "réduire les fichiers",
   "427c3fd406560dff": "daltonisme",
-  "3e97b85dbe7cd3ff": "revue"
+  "3e97b85dbe7cd3ff": "revue",
+  "d512cc0c6fda5e54": "Recherche des identifiants enregistrés…",
+  "e001c4742ca9efd1": ["Impossible de lister les identifiants de ", ["providers"], "."],
+  "aef128eede7cb465": ["Aucun identifiant enregistré pour ", ["host"], "."]
 }

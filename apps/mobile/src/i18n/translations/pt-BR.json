@@ -8471,5 +8471,8 @@
   "9ccddfede1724878": "espaços em branco",
   "e3b04ad131fd5924": "recolher arquivos",
   "427c3fd406560dff": "daltonismo",
-  "3e97b85dbe7cd3ff": "revisão"
+  "3e97b85dbe7cd3ff": "revisão",
+  "d512cc0c6fda5e54": "Procurando logins salvos…",
+  "e001c4742ca9efd1": ["Não foi possível listar os logins de ", ["providers"], "."],
+  "aef128eede7cb465": ["Nenhum login salvo para ", ["host"], "."]
 }
