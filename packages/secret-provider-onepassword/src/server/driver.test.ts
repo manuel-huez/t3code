@@ -158,4 +158,64 @@ describe("1Password driver", () => {
       assert.strictEqual(op.invocations.length, 1);
     }).pipe(Effect.provide(op.layer));
   });
+
+  it.effect("lists logins without secrets and points at a login's parts by id", () => {
+    const op = fakeOp((args) =>
+      args.includes("list")
+        ? {
+            stdout: JSON.stringify([
+              {
+                id: "itemgh",
+                title: "GitHub",
+                vault: { id: "vaultid", name: "Agents" },
+                category: "LOGIN",
+                additional_information: "octocat",
+                urls: [{ primary: true, href: "https://github.com/login" }],
+              },
+            ]),
+          }
+        : {
+            stdout: JSON.stringify({
+              id: "itemgh",
+              urls: [{ href: "https://github.com/login" }],
+              fields: [
+                { id: "username", type: "STRING", purpose: "USERNAME", value: "octocat" },
+                { id: "password", type: "CONCEALED", purpose: "PASSWORD", value: "hunter2" },
+                { id: "TOTP_abc", type: "OTP", value: "otpauth://totp/x", totp: "123456" },
+              ],
+            }),
+          },
+    );
+    return Effect.gen(function* () {
+      const logins = driver.logins!;
+      assert.deepStrictEqual(yield* logins.list({ account }), [
+        {
+          id: "vaultid/itemgh",
+          title: "GitHub",
+          username: "octocat",
+          urls: ["https://github.com/login"],
+        },
+      ]);
+      const references = yield* logins.references({ account }, "vaultid/itemgh");
+      assert.deepStrictEqual(references, {
+        urls: ["https://github.com/login"],
+        username: "op://vaultid/itemgh/username",
+        password: "op://vaultid/itemgh/password",
+        otp: "op://vaultid/itemgh/TOTP_abc?attribute=otp",
+      });
+      assert.notInclude(JSON.stringify(references), "hunter2");
+      assert.deepStrictEqual(op.invocations[1], [
+        "--cache=false",
+        "item",
+        "get",
+        "itemgh",
+        "--vault=vaultid",
+        "--account=my.1password.com",
+        "--format=json",
+      ]);
+      // An id that could be read as a flag never reaches `op`.
+      assert.isUndefined(yield* logins.references({ account }, "--vault/x"));
+      assert.strictEqual(op.invocations.length, 2);
+    }).pipe(Effect.provide(op.layer));
+  });
 });
