@@ -8573,5 +8573,8 @@
   "090873a9148d7a14": "Usa 48 caracteres o menos.",
   "e16b34af251301d1": "Otro tema ya tiene este nombre.",
   "b1735c6043d3add0": ["Introduce un color como ", ["example"], "."],
-  "3bc863e1b606f92e": "Pegar JSON"
+  "3bc863e1b606f92e": "Pegar JSON",
+  "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
+  "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }

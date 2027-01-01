@@ -23,6 +23,16 @@ op read "op://Automation/provider-token/credential" >/dev/null && echo "Secret r
 
 Use the private request card and choose **Save securely** or **Decline**. T3 tools can use a value directly. For shell commands the agent can read the temporary file for about 24 hours.
 
+### Website logins
+
+An agent can ask for a login for a website, for example to sign in through the browser panel. The card lists the titles and usernames of the 1Password Login items saved for that site. Tap one to send its username, password and one-time code (if the item has one), type a username and password, or **Decline**.
+
+- The agent gets one-use references it can type into a page. It never sees the password.
+- A login saved for `example.com` also matches `login.example.com`. A login saved for `login.example.com` does not match `example.com`.
+- The one-time code is read when the agent uses it, so it is still current.
+- Listing logins needs a 1Password provider and the same permission as picking a reference.
+- With a service account, use a dedicated vault with only the logins agents may use. `op` can list logins only when the account reads exactly one vault.
+
 ## Pasting API keys
 
 On web and desktop paste one key per line or `NAME=value`. Review every line before sending. Detection can miss keys and older servers paste plain text. `Cmd/Ctrl+Shift+V` bypasses detection.
