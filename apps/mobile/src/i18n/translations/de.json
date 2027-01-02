@@ -8775,5 +8775,8 @@
   "57dc123a383c3d0f": [["count"], " in Arbeit"],
   "2489aef3d8315cca": "Zeigt die Anfrage im Chat des Captains",
   "883a983b7d95bde8": "Führt diesen Thread",
-  "62231e7cc643ba4d": "Normalen Thread starten"
+  "62231e7cc643ba4d": "Normalen Thread starten",
+  "d512cc0c6fda5e54": "Gespeicherte Logins werden gesucht…",
+  "e001c4742ca9efd1": ["Logins konnten nicht aufgelistet werden aus ", ["providers"], "."],
+  "aef128eede7cb465": ["Keine gespeicherten Logins für ", ["host"], "."]
 }

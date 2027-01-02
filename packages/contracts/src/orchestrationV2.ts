@@ -2284,6 +2284,8 @@ const OrchestrationV2SecretRequestFields = {
   placeholder: Schema.optional(Schema.String),
   delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
   fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
+  /** A website login for `url`: a username, a password and maybe a one-time code. */
+  login: Schema.optional(Schema.Literal(true)),
   secretStatus: OrchestrationV2SecretRequestStatus,
 } as const;
 
@@ -4680,6 +4682,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     placeholder: Schema.optional(Schema.String),
     delivery: Schema.optional(OrchestrationV2SecretRequestDelivery),
     fields: Schema.optional(Schema.Array(OrchestrationV2SecretRequestField)),
+    login: Schema.optional(Schema.Literal(true)),
     secretStatus: OrchestrationV2SecretRequestStatus,
   }),
   /** A captain's question for its user, who answers with a message while its agent goes on. */

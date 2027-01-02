@@ -13096,5 +13096,8 @@
   "d5bca7e6f5971a0d": [["count", "plural", { "=1": "Flyttad,", "other": ["Flyttade ", ["count"], ","] }]],
   "7c25781fb54f6d63": [["count", "plural", { "=1": "Borttagen,", "other": ["Borttagna ", ["count"], ","] }]],
   "40bd74cc95beb06e": "Det gick inte att ta bort tråden från kaptenen",
-  "5aabe752b834d77e": "Det gick inte att flytta tråden till kaptenen"
+  "5aabe752b834d77e": "Det gick inte att flytta tråden till kaptenen",
+  "d512cc0c6fda5e54": "Söker efter sparade inloggningar…",
+  "e001c4742ca9efd1": ["Kunde inte lista inloggningar från ", ["providers"], "."],
+  "aef128eede7cb465": ["Inga sparade inloggningar för ", ["host"], "."]
 }

@@ -8579,5 +8579,8 @@
   "57dc123a383c3d0f": [["count"], " em andamento"],
   "2489aef3d8315cca": "Mostra a solicitação no chat do capitão",
   "883a983b7d95bde8": "Conduz esta thread",
-  "62231e7cc643ba4d": "Iniciar uma thread comum"
+  "62231e7cc643ba4d": "Iniciar uma thread comum",
+  "d512cc0c6fda5e54": "Procurando logins salvos…",
+  "e001c4742ca9efd1": ["Não foi possível listar os logins de ", ["providers"], "."],
+  "aef128eede7cb465": ["Nenhum login salvo para ", ["host"], "."]
 }

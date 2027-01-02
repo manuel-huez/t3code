@@ -8615,5 +8615,8 @@
   "57dc123a383c3d0f": [["count"], " en curso"],
   "2489aef3d8315cca": "Muestra su solicitud en el chat del capitán",
   "883a983b7d95bde8": "Dirige este hilo",
-  "62231e7cc643ba4d": "Iniciar un hilo normal"
+  "62231e7cc643ba4d": "Iniciar un hilo normal",
+  "d512cc0c6fda5e54": "Buscando inicios de sesión guardados…",
+  "e001c4742ca9efd1": ["No se pudieron listar los inicios de sesión de ", ["providers"], "."],
+  "aef128eede7cb465": ["No hay inicios de sesión guardados para ", ["host"], "."]
 }
